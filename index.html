@@ -23,7 +23,19 @@ button,.b{font:inherit;color:inherit;border:0;background:var(--soft);min-height:
 #hello div{position:relative;padding:0 20px 14px;text-align:center;color:#42101a}
 h1{font-size:44px;line-height:1.05;margin:0 0 4px}#hello p{margin:0 auto;max-width:34ch}
 #msg{position:absolute;z-index:2;top:calc(12px + env(safe-area-inset-top));inset-inline:16px;margin:auto;width:fit-content;max-width:92%;background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;text-align:center}
-#live{position:absolute;bottom:14px;display:flex;gap:8px}#rec.on{background:var(--ink);color:var(--bg);font-variant-numeric:tabular-nums}
+/* camera: the picture fills the whole screen, controls float over it */
+#live{position:absolute;inset:0;pointer-events:none}#live>*,#bar>*{pointer-events:auto}
+.ic{width:50px;height:50px;padding:0;border-radius:50%;background:#1a0a0db3;color:#fff;position:relative}
+#stop,#set{position:absolute;top:calc(12px + env(safe-area-inset-top))}#stop{inset-inline-end:14px}#set{inset-inline-start:14px}
+#live #bar{position:absolute;inset-inline:0;bottom:calc(20px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-evenly;pointer-events:none;padding:0 6px}
+#snap{width:80px;height:80px;flex:none;padding:0;border-radius:50%;background:#fff;background-clip:content-box;border:5px solid #fff;padding:5px;box-shadow:0 0 0 1px #0004}#snap:active{padding:10px}
+#rec i{width:22px;height:22px;border-radius:50%;background:#ff4d5e}#rec span{display:none}#rec.on{width:auto;min-width:64px;padding:0 14px;border-radius:25px;background:#d92840;font-weight:700;font-variant-numeric:tabular-nums}#rec.on i{width:14px;height:14px;border-radius:3px;background:#fff}#rec.on span{display:inline}
+#timer b{position:absolute;top:-2px;inset-inline-end:-2px;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:20px;background:#fff;color:#2b0f14;opacity:0}#timer[aria-pressed=true]{background:#fff;color:#2b0f14}#timer[aria-pressed=true] b{opacity:1;background:#d92840;color:#fff}
+#set[aria-expanded=true]{background:#fff;color:#2b0f14}
+#count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:190px;font-weight:700;line-height:1;color:#fff;text-shadow:0 4px 30px #000a;padding-bottom:12vh}#count.go{animation:tick 1s ease-out}@keyframes tick{from{transform:scale(1.35);opacity:0}25%{transform:none;opacity:1}}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.go{animation:fl .35s ease-out}@keyframes fl{from{opacity:.85}}
+body.cam #stage{position:fixed;inset:0;background:#000}body.cam #cv{object-fit:cover}
+body.cam #panel{display:none}body.cam.tuning #panel{display:grid;position:fixed;z-index:3;inset-inline:10px;width:auto;bottom:calc(122px + env(safe-area-inset-bottom));padding:12px;border-radius:24px;background:#1a0a0dcc;color:#fff;--soft:#ffffff26;--ink:#fff;--bg:#2b0f14;--red:#ff8d8f}body.cam #acts{display:none}
 #before{position:absolute;bottom:14px;inset-inline-start:14px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 </style>
 <main id="stage">
@@ -46,7 +58,18 @@ h1{font-size:44px;line-height:1.05;margin:0 0 4px}#hello p{margin:0 auto;max-wid
  </div>
  <p id="msg" role="status" hidden></p>
  <button id="before" hidden>قبل</button>
- <div id="live" hidden><button id="flip">اقلبها</button><button id="snap" class="main">صورة</button><button id="rec" class="main">فيديو</button><button id="stop">سدها</button></div>
+ <div id="live" hidden>
+  <button id="stop" class="ic" aria-label="سد الكاميرا"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button id="set" class="ic" aria-label="قوة التأثيرات" aria-expanded="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>
+  <div id="bar">
+   <label for="file" class="b ic" id="gal" role="button" aria-label="صورة أو فيديو من التلفون"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 4 3.5L17 13l4 4"/></svg></label>
+   <button id="timer" class="ic" aria-pressed="false" aria-label="مؤقت 3 ثواني"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4"/></svg><b>3</b></button>
+   <button id="snap" aria-label="التقط صورة"></button>
+   <button id="rec" class="ic" aria-label="صوّر فيديو"><i></i><span></span></button>
+   <button id="flip" class="ic" aria-label="اقلب الكاميرا"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5"/></svg></button>
+  </div>
+ </div>
+ <div id="count" role="status" aria-live="assertive" hidden></div><div id="flash" aria-hidden="true"></div>
 </main>
 <style>
 #panel{padding:12px 14px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;width:100%;max-width:620px;margin:auto;flex:none}
@@ -56,14 +79,17 @@ input[type=range]{flex:1;accent-color:var(--red);height:44px;margin:0}
 output{width:3ch;text-align:center;font-variant-numeric:tabular-nums}
 #file{position:absolute;opacity:0;width:1px;height:1px}
 #sheet{position:fixed;inset:0;background:var(--bg);z-index:5;display:flex;flex-direction:column;align-items:center;gap:12px;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));text-align:center}
-#sheet img,#sheet video{flex:1;min-height:0;max-width:100%;object-fit:contain}#sheet p{margin:0}
+#sheet{background:#000!important;color:#fff;justify-content:space-between}#sheet img,#sheet video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+#sheet p{margin:0;position:relative;z-index:1}#sheet .row{position:relative;z-index:1;padding-bottom:8px}#sheet .row button{min-height:52px;padding:0 24px;background:#1a0a0dcc;color:#fff}#sheet .row .main{background:#fff;color:#2b0f14}
+#yum{font-size:58px;font-weight:700;line-height:1.1;text-shadow:0 3px 18px #000b,0 0 3px #0008;transform:rotate(-5deg);animation:pop .55s cubic-bezier(.2,1.7,.4,1)}@keyframes pop{from{transform:scale(.2) rotate(14deg);opacity:0}}
+#how{margin-top:auto!important;font-size:15px;background:#1a0a0db3;border-radius:16px;padding:4px 14px}
 </style>
 <section id="panel" aria-label="التحكم">
  <div id="tune" hidden><div id="chips"><button id="reset">الأصل</button></div>
  <div class="row"><input type="range" id="amt" min="0" max="100" aria-label="قوة التأثير"><output id="val"></output></div></div>
- <div class="row"><input type="file" id="file" accept="image/*,video/*"><label for="file" class="b g main" id="pick">صورة أو فيديو</label><button id="cam" class="g">كاميرا مباشرة</button><button id="save" class="g main" hidden>احفظ</button></div>
+ <div class="row" id="acts"><input type="file" id="file" accept="image/*,video/*"><label for="file" class="b g main" id="pick">صورة أو فيديو</label><button id="cam" class="g">كاميرا مباشرة</button><button id="save" class="g main" hidden>احفظ</button></div>
 </section>
-<div id="sheet" hidden><p id="how"></p><img id="out" alt="الصورة النهائية"><video id="outv" controls playsinline loop hidden></video><div class="row"><button id="dl" class="main" hidden>احفظ أو شارك</button><button id="close">رجوع</button></div></div>
+<div id="sheet" hidden><p id="yum" role="status">عسل😭</p><p id="how"></p><img id="out" alt="الصورة النهائية"><video id="outv" controls playsinline loop hidden></video><div class="row"><button id="dl" class="main" hidden>احفظ أو شارك</button><button id="close">رجوع</button></div></div>
 <script type="module">
 const $=i=>document.getElementById(i);
 {let s='',r=5;const R=()=>(r=r*16807%2147483647)/2147483647;
@@ -187,7 +213,7 @@ async function findStill(){
   const W=src.width,H=src.height,n=Math.round(Math.min(W,H)*.62),c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');
   for(let y=0;;y=Math.min(y+n*.6|0,H-n)){for(let q=0;;q=Math.min(q+n*.6|0,W-n)){x.drawImage(src,-q,-y);for(const a of lm.detect(c).faceLandmarks){const b=a.map(p=>({x:(p.x*n+q)/W,y:(p.y*n+y)/H,z:p.z*n/W}));if(!f.some(o=>Math.hypot(o[4].x-b[4].x,o[4].y-b[4].y)<.06))f.push(b)}if(q>=W-n)break}if(y>=H-n)break}}
  faces=f}
-function show(on){$('hello').hidden=on;cv.hidden=!on;$('tune').hidden=!on;const c=live?.cam;$('before').hidden=!on||!!c;$('save').hidden=!on||!!c;$('cam').hidden=!!c;$('live').hidden=!c;$('pick').textContent=on?'غيرها':'صورة أو فيديو';$('pick').classList.toggle('main',!on)}
+function show(on){$('hello').hidden=on;cv.hidden=!on;$('tune').hidden=!on;const c=live?.cam;$('before').hidden=!on||!!c;$('save').hidden=!on||!!c;$('cam').hidden=!!c;$('live').hidden=!c;document.body.classList.toggle('cam',!!c);if(!c)tune(false);$('pick').textContent=on?'غيرها':'صورة أو فيديو';$('pick').classList.toggle('main',!on)}
 async function still(){small(900);upload();faces=[];draw();show(true);await need();say('دا أدور على الوجوه');await new Promise(r=>setTimeout(r,30));await findStill();draw();faces.length?say(''):say('ما لكيت وجه واضح بالصورة. جرب صورة أقرب وإضاءتها أحسن.',6000)}
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;stopCam();if(f.type.startsWith('video')||/\.(mov|mp4|webm|m4v)$/i.test(f.name))return clip(f);const im=new Image,u=URL.createObjectURL(f);im.src=u;
  try{await im.decode()}catch{return say('هالصورة ما انفتحت، جرب غيرها.',5000)}
@@ -197,18 +223,22 @@ $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f
 // ---- moving pictures: live camera, or a video from the phone ----
 // live = {cam,vid,stream,mirror} while one is running
 let facing='user',rec=null;
+function tune(on){document.body.classList.toggle('tuning',on);$('set').setAttribute('aria-expanded',on)}
+$('set').onclick=()=>tune(!document.body.classList.contains('tuning'));cv.addEventListener('click',()=>tune(false));
 function stopCam(){if(rec)rec.cancel();if(!live)return;live.stream?.getTracks().forEach(t=>t.stop());live.vid.pause();if(live.url)URL.revokeObjectURL(live.url);live=null}
 function newVid(){const v=document.createElement('video');v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');return v}
 let cap=1920;
 async function start(s){live=s;cap=s.cam?1920:1280;faces=[];const v=s.vid;await v.play();if(live!==s)return;
- const fit=()=>{const k=Math.min(1,cap/Math.max(v.videoWidth,v.videoHeight)),w=Math.round(v.videoWidth*k/2)*2,q=Math.round(v.videoHeight*k/2)*2;if(src.width!==w||src.height!==q){src.width=w;src.height=q}};
+ let cut=[0,0,0,0];
+ const fit=()=>{let W=v.videoWidth,H=v.videoHeight;if(s.cam){const a=innerWidth/innerHeight;if(W/H>a)W=H*a;else H=W/a}cut=[(v.videoWidth-W)/2,(v.videoHeight-H)/2,W,H];
+  const k=Math.min(1,cap/Math.max(W,H)),w=Math.round(W*k/2)*2,q=Math.round(H*k/2)*2;if(src.width!==w||src.height!==q){src.width=w;src.height=q}};
  fit();show(true);
  try{await need();await setMode('VIDEO')}catch{stopCam();show(false);return}
  let last=0,n0=0,slow=0,prev=0;const loop=now=>{if(live!==s)return;requestAnimationFrame(loop);
   // full camera size when the phone keeps up, one size smaller when it does not
   if(prev&&++n0>20){slow=slow*.95+(now-prev)*.05;if(n0>80&&slow>55&&cap>1280&&!rec)cap=1280}else slow=40;prev=now;if(v.readyState<2||v.seeking)return;
   if(!rec)fit();
-  if(s.mirror)sx.setTransform(-1,0,0,1,src.width,0);sx.drawImage(v,0,0,src.width,src.height);sx.setTransform(1,0,0,1,0,0);small(512);
+  if(s.mirror)sx.setTransform(-1,0,0,1,src.width,0);sx.drawImage(v,...cut,0,0,src.width,src.height);sx.setTransform(1,0,0,1,0,0);small(512);
   const t=Math.max(last+1,performance.now());last=t;const n=lm.detectForVideo(det,t).faceLandmarks;
   faces=n.map(f=>{const o=faces.find(q=>Math.hypot(q[4].x-f[4].x,q[4].y-f[4].y)<.08);if(!o)return f;return f.map((p,i)=>{const d=Math.hypot(p.x-o[i].x,p.y-o[i].y),a=Math.min(1,.35+d*70);return{x:o[i].x+(p.x-o[i].x)*a,y:o[i].y+(p.y-o[i].y)*a,z:o[i].z+(p.z-o[i].z)*a}})});
   upload();draw()};requestAnimationFrame(loop)}
@@ -216,20 +246,28 @@ async function openCam(){const video={facingMode:facing,width:{ideal:1920},heigh
  try{s=await md.getUserMedia({video,audio:true})}catch{try{s=await md.getUserMedia({video})}catch{return say('الكاميرا المباشرة ما تشتغل هنا. صوّر فيديو أو صورة بكاميرا التلفون واختارها من «صورة أو فيديو».',8000)}}
  stopCam();const vid=newVid();vid.srcObject=s;await start({cam:true,vid,stream:s,mirror:facing==='user'})}
 $('cam').onclick=openCam;
-$('flip').onclick=()=>{if(rec)return;facing=facing==='user'?'environment':'user';stopCam();openCam()};
+$('flip').onclick=()=>{if(rec)return;noCount();facing=facing==='user'?'environment':'user';stopCam();openCam()};
 async function clip(f){const vid=newVid(),url=URL.createObjectURL(f);vid.src=url;vid.loop=true;
  try{await start({vid,url})}catch(e){console.error(e);stopCam();show(false);say('هالفيديو ما انفتح، جرب غيره.',5000)}}
 // the photo is the very picture on the screen at that moment: same pixels, nothing is worked out again, saved without loss
-$('snap').onclick=()=>{if(rec)return;cv.toBlob(b=>b?result(b,'png'):say('ما انحفظت، جرب مرة ثانية.',4000),'image/png')};
-$('stop').onclick=()=>{stopCam();show(false);say('')};
+const shoot=()=>{cv.toBlob(b=>b?result(b,'png'):say('ما انحفظت، جرب مرة ثانية.',4000),'image/png');$('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go')};
+let timer=0,left=0;try{timer=+localStorage.getItem('325-timer')||0}catch{}
+const timerUi=()=>$('timer').setAttribute('aria-pressed',!!timer);timerUi();
+$('timer').onclick=()=>{timer=timer?0:3;timerUi();try{localStorage.setItem('325-timer',timer)}catch{}say(timer?'مؤقت 3 ثواني':'بدون مؤقت',1500)};
+function noCount(){clearInterval(left);left=0;$('count').hidden=true}
+// with the timer on: 3, 2, 1, then go. Another tap during the count cancels it.
+function after(go){if(left)return noCount();if(!timer)return go();tune(false);let n=timer;const show=()=>{const c=$('count');c.hidden=false;c.textContent=n;c.classList.remove('go');void c.offsetWidth;c.classList.add('go')};show();
+ left=setInterval(()=>{if(!live?.cam)return noCount();if(--n)return show();noCount();requestAnimationFrame(()=>live?.cam&&go())},1000)}
+$('snap').onclick=()=>{if(!rec)after(shoot)};
+$('stop').onclick=()=>{noCount();stopCam();show(false);say('')};
 // recording: the filtered canvas plus sound, 60 seconds at most
 function record(audio,done){const st=cv.captureStream(30);audio?.forEach(t=>st.addTrack(t));
  const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'',m=new MediaRecorder(st,{...(type&&{mimeType:type}),videoBitsPerSecond:9e6}),a=[];let drop=false;
  m.ondataavailable=e=>e.data.size&&a.push(e.data);
  m.onstop=()=>{clearInterval(tick);clearTimeout(cap);st.getVideoTracks().forEach(t=>t.stop());rec=null;done();if(!drop&&a.length)result(new Blob(a,{type:m.mimeType||type}),/mp4/.test(m.mimeType||type)?'mp4':'webm')};
  const t0=Date.now(),me=rec={time:()=>Math.round((Date.now()-t0)/1000),stop(){if(m.state!=='inactive')m.stop()},cancel(){drop=true;me.stop()}},tick=setInterval(()=>me.tick?.(),250),cap=setTimeout(()=>me.stop(),6e4);m.start(500);return me}
-$('rec').onclick=()=>{if(rec)return rec.stop();const b=$('rec');b.classList.add('on');b.textContent='وقف 0';
- try{record(live.stream.getAudioTracks().map(t=>t.clone()),()=>{b.classList.remove('on');b.textContent='فيديو'}).tick=()=>b.textContent='وقف '+rec.time()}catch(e){console.error(e);b.classList.remove('on');b.textContent='فيديو';say('التسجيل ما يشتغل بهالمتصفح.',5000)}};
+$('rec').onclick=()=>{if(rec)return rec.stop();after(()=>{const b=$('rec'),t=b.querySelector('span'),off=()=>b.classList.remove('on');b.classList.add('on');t.textContent='0:00';
+ try{record(live.stream.getAudioTracks().map(t=>t.clone()),off).tick=()=>t.textContent='0:'+String(rec.time()).padStart(2,'0')}catch(e){console.error(e);off();say('التسجيل ما يشتغل بهالمتصفح.',5000)}})};
 async function saveClip(){if(rec)return;const s=live,v=s.vid;v.loop=false;v.muted=false;let tracks=[];
  try{if(!s.au){const c=new AudioContext(),d=c.createMediaStreamDestination();c.createMediaElementSource(v).connect(d);s.au={c,d}}s.au.c.resume();tracks=s.au.d.stream.getAudioTracks().map(t=>t.clone())}catch(e){console.warn(e)}
  v.pause();if(v.currentTime){v.currentTime=0;await new Promise(r=>{v.onseeked=r;setTimeout(r,1500)});v.onseeked=null}
@@ -243,7 +281,7 @@ const hold=v=>e=>{e.preventDefault();original=v;draw()};
 for(const el of[$('before'),cv]){el.addEventListener('pointerdown',e=>{hold(true)(e)});for(const n of['pointerup','pointercancel','pointerleave'])el.addEventListener(n,e=>{if(original)hold(false)(e)});el.addEventListener('contextmenu',e=>e.preventDefault())}
 $('before').onkeydown=e=>{if(e.key===' '||e.key==='Enter')hold(true)(e)};$('before').onkeyup=hold(false);
 let blob,url,ext;const pack=()=>new File([blob],'325-'+Date.now()+'.'+ext,{type:blob.type.split(';')[0]});
-function result(b,e){blob=b;ext=e;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);const v=e!=='jpg'&&e!=='png';$('out').hidden=v;$('outv').hidden=!v;(v?$('outv'):$('out')).src=url;$('how').textContent=v?'فيديوك جاهز. اضغط «احفظ أو شارك».':'اضغط «احفظ أو شارك»، وبعدها «حفظ الصورة».';$('dl').hidden=false;$('sheet').hidden=false}
+function result(b,e){blob=b;ext=e;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);const v=e!=='jpg'&&e!=='png';$('out').hidden=v;$('outv').hidden=!v;(v?$('outv'):$('out')).src=url;$('how').textContent=v?'فيديوك جاهز. اضغط «احفظ أو شارك».':'اضغط «احفظ أو شارك»، وبعدها «حفظ الصورة».';$('dl').hidden=false;$('yum').hidden=v;$('sheet').hidden=false}
 $('save').onclick=()=>{if(live)return saveClip();draw();cv.toBlob(b=>b?result(b,'jpg'):say('ما انحفظت، جرب مرة ثانية.',4000),'image/jpeg',.94)};
 $('dl').onclick=async()=>{const f=pack();if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e?.name!=='AbortError')$('how').textContent='ما انفتحت المشاركة. اضغط ضغطة مطوّلة على الصورة واحفظها.'}return}
  const a=document.createElement('a');a.href=url;a.download=f.name;a.click()};
@@ -254,5 +292,5 @@ const app=navigator.standalone||matchMedia('(display-mode: standalone)').matches
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 if(app)openCam();else if(/iPhone|iPad/.test(navigator.userAgent))say('حتى يصير تطبيق: مشاركة، ثم «إضافة إلى الشاشة الرئيسية»',12000);
 // iPhone stops the camera when the app is left: start it again on return
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live?.cam&&!rec&&live.stream.getVideoTracks()[0]?.readyState!=='live')openCam()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&live?.cam)live.vid.play().catch(()=>{});if(!document.hidden&&live?.cam&&!rec&&live.stream.getVideoTracks()[0]?.readyState!=='live')openCam()});
 </script></body></html>
