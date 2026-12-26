@@ -135,14 +135,14 @@ let faces=[],live=null,original=false,P1,P2,P3,FB,fbW=0,fbH=0,bufPos,vaoMesh,vao
 const TONE=`vec3 tone(vec3 c,float k){float l=dot(c,vec3(.3,.59,.11));c+=k*.16*c*(1.-c)*1.6;c=mix(vec3(l),c,1.+k*.08);return clamp(c*mix(vec3(1),vec3(1.025,1.,.975),k),0.,1.);}
 vec3 pale(vec3 c,float a){vec3 q=1.-pow(1.-clamp(c,0.,1.),vec3(1.+.42*a));float l=dot(q,vec3(.3,.59,.11));return mix(q,mix(vec3(l),q,.84)*vec3(1.,.995,1.01),a);}
 uniform int nf;uniform vec4 chin[4];uniform vec4 tint[4];uniform vec2 size;uniform float white;
-uniform float noise,seed;uniform vec4 oval[4];float gcell=1.;
+uniform float noise,seed;uniform vec4 oval[4];float gcell=1.,gtop=0.;
 // x: skin of the whole face up to the hairline, y: skin of the neck. Both follow the person's own skin colour.
 uniform vec3 brow[4];float like(vec2 h,float l,vec2 t,float w){return (1.-smoothstep(.032,.07,distance(h,t)))*smoothstep(.36,.62,l/w);}
 vec2 cover(vec2 s,vec3 c){vec2 m=vec2(0);float l=max(c.r+c.g+c.b,.02);for(int i=0;i<nf;i++){vec2 x=s*size,e=x-chin[i].xy,ax=tint[i].zw;float w=chin[i].z,al=dot(e,ax)/w,ac=abs(dot(e,vec2(-ax.y,ax.x)))/w;
  float sk=max(like(c.rg/l,l,tint[i].xy,chin[i].w),like(c.rg/l,l,brow[i].xy,brow[i].z));
  float r=smoothstep(-.35,-.12,al)*(1.-smoothstep(.25,.6,al))*(1.-smoothstep(.36,.5,ac));
  vec2 q=x-oval[i].xy;float v=length(vec2(dot(q,vec2(-ax.y,ax.x))/oval[i].z,dot(q,ax)/oval[i].w)),f=1.-smoothstep(.86,1.,v);
- if(f>0.)gcell=max(1.,w/260.);m=max(m,sk*vec2(f,r));}return m;}
+ if(f>0.){gcell=max(1.,w/260.);gtop=max(gtop,1.-smoothstep(-.86,-.74,al));}m=max(m,sk*vec2(f,r));}return m;}
 float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float gr(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 vec3 grain(vec3 c,vec2 s,float a){vec2 px=s*size/gcell+seed;float z=gr(px)+gr(px*1.7+31.)-1.,yl=dot(c,vec3(.3,.59,.11));return clamp(c+z*noise*.17*(.35+2.6*yl*(1.-yl))*a,0.,1.);}`;
@@ -150,10 +150,12 @@ function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER
 function tex(unit){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
 async function setupGL(){
  P1=prog(`layout(location=0)in vec2 p;out vec2 s;void main(){s=vec2(p.x,p.y);gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,.999,1);}`,
- `in vec2 s;uniform sampler2D S;uniform float light,body;uniform vec2 rad;out vec4 o;${TONE}
+ `in vec2 s;uniform sampler2D S;uniform float light,body,skin;uniform vec2 rad;out vec4 o;${TONE}
  // "all skin": smooths every skin-coloured area (a hand, an arm), no face needed. Edges, watches and cloth stay sharp.
  float skinny(vec3 c){float l=dot(c,vec3(.299,.587,.114)),b=.5+(c.b-l)*.564,r=.5+(c.r-l)*.713;return smoothstep(.522,.55,r)*(1.-smoothstep(.67,.71,r))*smoothstep(.28,.33,b)*(1.-smoothstep(.478,.496,b))*smoothstep(.10,.22,l);}
  void main(){vec3 c=texture(S,s).rgb;vec2 k=cover(s,c);
+ float fm=k.x*skin*.95*gtop;
+ if(fm>.01){vec3 sum=c;float w=1.;vec2 fr=7.3*gcell/size;for(int i=1;i<=36;i++){float r=sqrt(float(i)/36.),g=float(i)*2.39996;vec3 q=texture(S,s+fr*r*vec2(cos(g),sin(g))).rgb,d=q-c;float e=exp(-dot(d,d)*70.)*exp(-r*r*.8);sum+=q*e;w+=e;}c=mix(c,sum/w,fm);}
  if(body>0.){vec3 sum=c,av=c;float w=1.,aw=1.;for(int i=1;i<=28;i++){float r=sqrt(float(i)/28.),g=float(i)*2.39996;vec3 q=texture(S,s+rad*r*vec2(cos(g),sin(g))).rgb,d=q-c;float e=exp(-dot(d,d)*60.)*exp(-r*r*.7);sum+=q*e;w+=e;av+=q;aw+=1.;}
   float m=skinny(mix(av/aw,sum/w,.6))*body;c=mix(c,sum/w,m);c+=m*.05*c*(1.-c)*2.;}
  o=vec4(grain(pale(tone(c,light),white*max(k.x,k.y)),s,k.x),1);}`);
@@ -162,9 +164,10 @@ async function setupGL(){
  void main(){vec3 c=texture(S,s).rgb,a=texture(A,t).rgb,b=texture(B,t).rgb;
   vec3 raw=c;vec3 sum=c;float w=1.;
   for(int i=1;i<=36;i++){float r=sqrt(float(i)/36.),g=float(i)*2.39996;vec3 q=texture(S,s+rad*r*vec2(cos(g),sin(g))).rgb;vec3 d=q-c;float k=exp(-dot(d,d)*70.)*exp(-r*r*.8);sum+=q*k;w+=k;}
-  c=mix(c,sum/w,b.r*skin*.95);
+  vec2 kv=cover(s,raw);
+  c=mix(c,sum/w,max(b.r,kv.x*(1.-smoothstep(.17,.25,t.y)))*skin*.95);
   c=tone(c,light);
-  vec2 kv=cover(s,raw);float face=max(kv.x,b.r*b.r*smoothstep(.12,.42,dot(raw,vec3(.3,.59,.11))));c=pale(c,white*max(face,kv.y));
+float face=max(kv.x,b.r*b.r*smoothstep(.12,.42,dot(raw,vec3(.3,.59,.11))));c=pale(c,white*max(face,kv.y));
   c+=b.b*light*.16*c*(1.-c)*2.;
   c=mix(c,min(c*1.14+.01,vec3(1)),b.g*light);
   float l=dot(c,vec3(.3,.59,.11));
@@ -214,7 +217,7 @@ function draw(){
  if(post){gl.bindFramebuffer(gl.FRAMEBUFFER,FB);if(fbW!==cv.width||fbH!==cv.height){fbW=cv.width;fbH=cv.height;gl.activeTexture(gl.TEXTURE3);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,fbW,fbH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.activeTexture(gl.TEXTURE0);
   gl.bindRenderbuffer(gl.RENDERBUFFER,T.depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,fbW,fbH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,T.out,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,T.depth)}}
  gl.viewport(0,0,cv.width,cv.height);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clear(gl.DEPTH_BUFFER_BIT);
- gl.useProgram(P1);gl.uniform1i(U(P1,'S'),0);gl.uniform1f(U(P1,'light'),k*set.light/100);gl.uniform1f(U(P1,'body'),k*body*.9);{const q=Math.hypot(cv.width,cv.height)*.0062;gl.uniform2f(U(P1,'rad'),q/cv.width,q/cv.height)}const sk=k?skins():[],seed=live?Math.random()*400|0:0,common=p=>{gl.uniform1f(U(p,'seed'),seed);gl.uniform1f(U(p,'noise'),k*set.noise/100);if(sk.length){gl.uniform4fv(U(p,'oval'),sk.flatMap(q=>q.oval));gl.uniform3fv(U(p,'brow'),sk.flatMap(q=>q.brow))}gl.uniform1i(U(p,'nf'),sk.length);if(sk.length){gl.uniform4fv(U(p,'chin'),sk.flatMap(q=>q.chin));gl.uniform4fv(U(p,'tint'),sk.flatMap(q=>q.tint))}gl.uniform2f(U(p,'size'),src.width,src.height);gl.uniform1f(U(p,'white'),k*set.white/100)};common(P1);gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ gl.useProgram(P1);gl.uniform1i(U(P1,'S'),0);gl.uniform1f(U(P1,'light'),k*set.light/100);gl.uniform1f(U(P1,'body'),k*body*.9);gl.uniform1f(U(P1,'skin'),k*set.skin/100);{const q=Math.hypot(cv.width,cv.height)*.0062;gl.uniform2f(U(P1,'rad'),q/cv.width,q/cv.height)}const sk=k?skins():[],seed=live?Math.random()*400|0:0,common=p=>{gl.uniform1f(U(p,'seed'),seed);gl.uniform1f(U(p,'noise'),k*set.noise/100);if(sk.length){gl.uniform4fv(U(p,'oval'),sk.flatMap(q=>q.oval));gl.uniform3fv(U(p,'brow'),sk.flatMap(q=>q.brow))}gl.uniform1i(U(p,'nf'),sk.length);if(sk.length){gl.uniform4fv(U(p,'chin'),sk.flatMap(q=>q.chin));gl.uniform4fv(U(p,'tint'),sk.flatMap(q=>q.tint))}gl.uniform2f(U(p,'size'),src.width,src.height);gl.uniform1f(U(p,'white'),k*set.white/100)};common(P1);gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
  if(!k)return;
  gl.useProgram(P2);['S','A','B'].forEach((n,i)=>gl.uniform1i(U(P2,n),i));for(const n in set)gl.uniform1f(U(P2,n),set[n]/100);common(P2);
  gl.bindVertexArray(vaoMesh);const W=src.width,H=src.height;
