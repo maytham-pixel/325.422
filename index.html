@@ -32,6 +32,13 @@ h1{font-size:44px;line-height:1.05;margin:0 0 4px}#hello p{margin:0 auto;max-wid
 #rec i{width:22px;height:22px;border-radius:50%;background:#ff4d5e}#rec span{display:none}#rec.on{width:auto;min-width:64px;padding:0 14px;border-radius:25px;background:#d92840;font-weight:700;font-variant-numeric:tabular-nums}#rec.on i{width:14px;height:14px;border-radius:3px;background:#fff}#rec.on span{display:inline}
 #timer b{position:absolute;top:-2px;inset-inline-end:-2px;width:20px;height:20px;border-radius:50%;font-size:13px;line-height:20px;background:#fff;color:#2b0f14;opacity:0}#timer[aria-pressed=true]{background:#fff;color:#2b0f14}#timer[aria-pressed=true] b{opacity:1;background:#d92840;color:#fff}
 #set[aria-expanded=true]{background:#fff;color:#2b0f14}
+#light{position:absolute;inset-inline-start:14px;top:calc(72px + env(safe-area-inset-top))}#light[aria-pressed=true]{background:#ffd84a;color:#2b0f14}
+#zoom{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(168px + env(safe-area-inset-bottom));min-height:44px;min-width:52px;padding:0 10px;border-radius:22px;background:#1a0a0db3;color:#fff;font-weight:700;font-variant-numeric:tabular-nums}
+#looks{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:8px}#looks::-webkit-scrollbar{display:none}#looks button{flex:none;min-height:44px;padding:0 13px;font-size:15px}#looks [aria-pressed=true]{background:var(--ink);color:var(--bg)}#body{border:1.5px dashed currentColor}#body[aria-pressed=true]{border-style:solid}
+#live #looks{position:absolute;inset-inline:0;bottom:calc(114px + env(safe-area-inset-bottom));margin:0;padding:0 12px}#live #looks button{background:#1a0a0db3;color:#fff}#live #looks [aria-pressed=true]{background:#fff;color:#2b0f14}
+body.tuning #looks,body.tuning #zoom{display:none}body.cam #cv{touch-action:none}
+/* light for selfies: the whole screen for a photo, a bright frame for a video */
+#lamp{position:absolute;inset:0;z-index:4;background:#fff8ee;pointer-events:none}#lamp.ring{background:none;inset:calc(34px + env(safe-area-inset-top)) 34px 34px;border-radius:50px;box-shadow:0 0 0 400px #fff8ee,inset 0 0 36px #fff8ee}#stage:has(#lamp.ring) #live{z-index:5}
 #count{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-size:190px;font-weight:700;line-height:1;color:#fff;text-shadow:0 4px 30px #000a;padding-bottom:12vh}#count.go{animation:tick 1s ease-out}@keyframes tick{from{transform:scale(1.35);opacity:0}25%{transform:none;opacity:1}}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}#flash.go{animation:fl .35s ease-out}@keyframes fl{from{opacity:.85}}
 body.cam #stage{position:fixed;inset:0;background:#000}body.cam #cv{object-fit:cover}
@@ -61,6 +68,8 @@ body.cam #panel{display:none}body.cam.tuning #panel{display:grid;position:fixed;
  <div id="live" hidden>
   <button id="stop" class="ic" aria-label="سد الكاميرا"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <button id="set" class="ic" aria-label="قوة التأثيرات" aria-expanded="false"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>
+  <button id="light" class="ic" aria-pressed="false" aria-label="فلاش"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L5 14h6l-1 8 8-12h-6l1-8z"/></svg></button>
+  <button id="zoom" aria-label="زوم"><span dir="ltr">1×</span></button>
   <div id="bar">
    <label for="file" class="b ic" id="gal" role="button" aria-label="صورة أو فيديو من التلفون"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 18l5.5-5 4 3.5L17 13l4 4"/></svg></label>
    <button id="timer" class="ic" aria-pressed="false" aria-label="مؤقت 3 ثواني"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 13V9M10 2h4"/></svg><b>3</b></button>
@@ -69,7 +78,7 @@ body.cam #panel{display:none}body.cam.tuning #panel{display:grid;position:fixed;
    <button id="flip" class="ic" aria-label="اقلب الكاميرا"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5"/></svg></button>
   </div>
  </div>
- <div id="count" role="status" aria-live="assertive" hidden></div><div id="flash" aria-hidden="true"></div>
+ <div id="count" role="status" aria-live="assertive" hidden></div><div id="flash" aria-hidden="true"></div><div id="lamp" aria-hidden="true" hidden></div>
 </main>
 <style>
 #panel{padding:12px 14px max(14px,env(safe-area-inset-bottom));display:grid;gap:10px;width:100%;max-width:620px;margin:auto;flex:none}
@@ -85,7 +94,7 @@ output{width:3ch;text-align:center;font-variant-numeric:tabular-nums}
 #how{margin-top:auto!important;font-size:15px;background:#1a0a0db3;border-radius:16px;padding:4px 14px}
 </style>
 <section id="panel" aria-label="التحكم">
- <div id="tune" hidden><div id="chips"><button id="reset">الأصل</button></div>
+ <div id="tune" hidden><div id="looks" role="group" aria-label="ألوان الصورة"><button id="body" aria-pressed="false">كل البشرة</button></div><div id="chips"><button id="reset">الأصل</button></div>
  <div class="row"><input type="range" id="amt" min="0" max="100" aria-label="قوة التأثير"><output id="val"></output></div></div>
  <div class="row" id="acts"><input type="file" id="file" accept="image/*,video/*"><label for="file" class="b g main" id="pick">صورة أو فيديو</label><button id="cam" class="g">كاميرا مباشرة</button><button id="save" class="g main" hidden>احفظ</button></div>
 </section>
@@ -106,6 +115,13 @@ FX.forEach(([k,n])=>{const b=document.createElement('button');b.textContent=n;b.
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(set))}catch{}};
 $('amt').oninput=()=>{set[cur]=+$('amt').value;ui();keep();if(!live)draw()};
 $('reset').onclick=()=>{FX.forEach(f=>set[f[0]]=f[2]);keep();ui();if(!live)draw()};
+// ---- colour looks and "all skin" ----
+let look=0,body=0;try{look=+localStorage.getItem('325-look')||0;body=+localStorage.getItem('325-body')||0}catch{}
+const LOOKS=['بدون','زاهي','دافئ','بارد','أبيض وأسود','فلم'],put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
+function looksUi(){[...$('looks').querySelectorAll('[data-l]')].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===look));$('body').setAttribute('aria-pressed',!!body)}
+LOOKS.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.dataset.l=i;b.onclick=()=>{look=i;put('325-look',i);looksUi();if(!live)draw()};$('looks').append(b)});
+$('body').onclick=()=>{body=body?0:1;put('325-body',body);looksUi();if(!live)draw();say(body?'تنعيم كل البشرة شغال، حتى بدون وجه':'رجع التنعيم للوجه بس',1800)};
+looksUi();
 let mt;function say(t,ms){clearTimeout(mt);$('msg').textContent=t||'';$('msg').hidden=!t;if(t&&ms)mt=setTimeout(()=>say(''),ms)}
 
 // ---- face makeup map: uv per landmark, triangles, two textures ----
@@ -134,7 +150,13 @@ function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER
 function tex(unit){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
 async function setupGL(){
  P1=prog(`layout(location=0)in vec2 p;out vec2 s;void main(){s=vec2(p.x,p.y);gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,.999,1);}`,
- `in vec2 s;uniform sampler2D S;uniform float light;out vec4 o;${TONE}void main(){vec3 c=texture(S,s).rgb;vec2 k=cover(s,c);o=vec4(grain(pale(tone(c,light),white*max(k.x,k.y)),s,k.x),1);}`);
+ `in vec2 s;uniform sampler2D S;uniform float light,body;uniform vec2 rad;out vec4 o;${TONE}
+ // "all skin": smooths every skin-coloured area (a hand, an arm), no face needed. Edges, watches and cloth stay sharp.
+ float skinny(vec3 c){float l=dot(c,vec3(.299,.587,.114)),b=.5+(c.b-l)*.564,r=.5+(c.r-l)*.713;return smoothstep(.522,.55,r)*(1.-smoothstep(.67,.71,r))*smoothstep(.28,.33,b)*(1.-smoothstep(.478,.496,b))*smoothstep(.10,.22,l);}
+ void main(){vec3 c=texture(S,s).rgb;vec2 k=cover(s,c);
+ if(body>0.){vec3 sum=c,av=c;float w=1.,aw=1.;for(int i=1;i<=28;i++){float r=sqrt(float(i)/28.),g=float(i)*2.39996;vec3 q=texture(S,s+rad*r*vec2(cos(g),sin(g))).rgb,d=q-c;float e=exp(-dot(d,d)*60.)*exp(-r*r*.7);sum+=q*e;w+=e;av+=q;aw+=1.;}
+  float m=skinny(mix(av/aw,sum/w,.6))*body;c=mix(c,sum/w,m);c+=m*.05*c*(1.-c)*2.;}
+ o=vec4(grain(pale(tone(c,light),white*max(k.x,k.y)),s,k.x),1);}`);
  P2=prog(`layout(location=0)in vec3 p;layout(location=1)in vec2 u;out vec2 s;out vec2 t;void main(){s=p.xy;t=u;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,clamp(p.z,-.98,.98),1);}`,
  `in vec2 s;in vec2 t;uniform sampler2D S,A,B;uniform vec2 rad;uniform float light,skin,blush,freck,lips;out vec4 o;${TONE}
  void main(){vec3 c=texture(S,s).rgb,a=texture(A,t).rgb,b=texture(B,t).rgb;
@@ -154,9 +176,18 @@ async function setupGL(){
   o=vec4(c,1);}`);
  // last pass: gently moves jaw, cheeks and nose inward and opens the eyes (q = centre + radius, m = shift; eyes use m.x as scale)
  P3=prog(`layout(location=0)in vec2 p;out vec2 s;void main(){s=p;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0,1);}`,
- `in vec2 s;uniform sampler2D C;uniform vec2 size;uniform int n;uniform vec4 q[32];uniform vec2 m[32];out vec4 o;
+ `in vec2 s;uniform sampler2D C;uniform vec2 size;uniform int n,look;
+ float lu(vec3 c){return dot(c,vec3(.3,.59,.11));}
+ vec3 grade(vec3 c){float l=lu(c),mx=max(c.r,max(c.g,c.b)),sa=(mx-min(c.r,min(c.g,c.b)))/max(mx,.01);
+  if(look==1){c=mix(vec3(l),c,1.+.42*(1.-.65*sa));c+=.10*(c-.5)*(1.-abs(2.*l-1.));}            // vivid: dull colours gain most, skin least
+  else if(look==2){c*=vec3(1.045,1.,.90);c+=.03*c*(1.-c);}                                         // warm
+  else if(look==3){c*=vec3(.94,1.,1.075);c=mix(vec3(lu(c)),c,.95);}                                 // cool
+  else if(look==4){l=dot(c,vec3(.38,.50,.12));l+=.22*(l-.5)*(1.-abs(2.*l-1.));c=vec3(l);}          // black and white
+  else if(look==5){c+=.22*c*(1.-c)*(1.-.35*l);l=lu(c);c=mix(vec3(l),c,.93)*vec3(1.012,1.,.984);c=vec3(.056,.048,.044)+(vec3(.985,.968,.940)-vec3(.056,.048,.044))*clamp(c,0.,1.);} // film
+  return clamp(c,0.,1.);}
+ uniform vec4 q[32];uniform vec2 m[32];out vec4 o;
  void main(){vec2 x=s*size,d=vec2(0);for(int i=0;i<n;i++){vec2 e=x-q[i].xy;float k=1.-dot(e,e)/(q[i].z*q[i].z);if(k<=0.)continue;k*=k;d-=k*(q[i].w>.5?e*m[i].x:m[i]);}
-  vec2 t=clamp((x+d)/size,0.,1.);o=vec4(texture(C,vec2(t.x,1.-t.y)).rgb,1);}`);
+  vec2 t=clamp((x+d)/size,0.,1.);o=vec4(grade(texture(C,vec2(t.x,1.-t.y)).rgb),1);}`);
  T.src=tex(0);T.out=tex(3);FB=gl.createFramebuffer();T.depth=gl.createRenderbuffer();
  for(const[i,u]of[[1,A1],[2,A2]]){const im=new Image;im.src=u;await im.decode();tex(i);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.BROWSER_DEFAULT_WEBGL);
@@ -179,18 +210,18 @@ function skins(){const W=src.width,H=src.height;return faces.slice(0,4).map(f=>{
  const dx=(f[152].x-f[10].x)*W,dy=(f[152].y-f[10].y)*H,L=Math.hypot(dx,dy)||1,fw=Math.hypot((f[454].x-f[234].x)*W,(f[454].y-f[234].y)*H),up=.36*L;return{oval:[(f[152].x+f[10].x)/2*W-dx/L*up/2,(f[152].y+f[10].y)/2*H-dy/L*up/2,.62*Math.max(fw,L*.62),(L+up)/2*1.04],chin:[f[152].x*W,f[152].y*H,fw,ck[2]],brow:br,tint:[ck[0],ck[1],dx/L,dy/L]}})}
 function draw(){
  if(!P1||!src.width)return;const k=original?0:1,U=(p,n)=>{const m=p.u||(p.u={});return n in m?m[n]:m[n]=gl.getUniformLocation(p,n)};
- const w=k?warps():{q:[],m:[]},n=w.q.length/4;gl.activeTexture(gl.TEXTURE0);
- if(n){gl.bindFramebuffer(gl.FRAMEBUFFER,FB);if(fbW!==cv.width||fbH!==cv.height){fbW=cv.width;fbH=cv.height;gl.activeTexture(gl.TEXTURE3);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,fbW,fbH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.activeTexture(gl.TEXTURE0);
+ const w=k?warps():{q:[],m:[]},n=w.q.length/4,post=n||(k&&look);gl.activeTexture(gl.TEXTURE0);
+ if(post){gl.bindFramebuffer(gl.FRAMEBUFFER,FB);if(fbW!==cv.width||fbH!==cv.height){fbW=cv.width;fbH=cv.height;gl.activeTexture(gl.TEXTURE3);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,fbW,fbH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.activeTexture(gl.TEXTURE0);
   gl.bindRenderbuffer(gl.RENDERBUFFER,T.depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,fbW,fbH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,T.out,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,T.depth)}}
  gl.viewport(0,0,cv.width,cv.height);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clear(gl.DEPTH_BUFFER_BIT);
- gl.useProgram(P1);gl.uniform1i(U(P1,'S'),0);gl.uniform1f(U(P1,'light'),k*set.light/100);const sk=k?skins():[],seed=live?Math.random()*400|0:0,common=p=>{gl.uniform1f(U(p,'seed'),seed);gl.uniform1f(U(p,'noise'),k*set.noise/100);if(sk.length){gl.uniform4fv(U(p,'oval'),sk.flatMap(q=>q.oval));gl.uniform3fv(U(p,'brow'),sk.flatMap(q=>q.brow))}gl.uniform1i(U(p,'nf'),sk.length);if(sk.length){gl.uniform4fv(U(p,'chin'),sk.flatMap(q=>q.chin));gl.uniform4fv(U(p,'tint'),sk.flatMap(q=>q.tint))}gl.uniform2f(U(p,'size'),src.width,src.height);gl.uniform1f(U(p,'white'),k*set.white/100)};common(P1);gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ gl.useProgram(P1);gl.uniform1i(U(P1,'S'),0);gl.uniform1f(U(P1,'light'),k*set.light/100);gl.uniform1f(U(P1,'body'),k*body*.9);{const q=Math.hypot(cv.width,cv.height)*.0062;gl.uniform2f(U(P1,'rad'),q/cv.width,q/cv.height)}const sk=k?skins():[],seed=live?Math.random()*400|0:0,common=p=>{gl.uniform1f(U(p,'seed'),seed);gl.uniform1f(U(p,'noise'),k*set.noise/100);if(sk.length){gl.uniform4fv(U(p,'oval'),sk.flatMap(q=>q.oval));gl.uniform3fv(U(p,'brow'),sk.flatMap(q=>q.brow))}gl.uniform1i(U(p,'nf'),sk.length);if(sk.length){gl.uniform4fv(U(p,'chin'),sk.flatMap(q=>q.chin));gl.uniform4fv(U(p,'tint'),sk.flatMap(q=>q.tint))}gl.uniform2f(U(p,'size'),src.width,src.height);gl.uniform1f(U(p,'white'),k*set.white/100)};common(P1);gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
  if(!k)return;
  gl.useProgram(P2);['S','A','B'].forEach((n,i)=>gl.uniform1i(U(P2,n),i));for(const n in set)gl.uniform1f(U(P2,n),set[n]/100);common(P2);
  gl.bindVertexArray(vaoMesh);const W=src.width,H=src.height;
  for(const f of faces){const v=new Float32Array(1404);for(let i=0;i<468;i++){v[i*3]=f[i].x;v[i*3+1]=f[i].y;v[i*3+2]=f[i].z*1.5}
   const fw=Math.hypot((f[454].x-f[234].x)*W,(f[454].y-f[234].y)*H),fh=Math.hypot((f[152].x-f[10].x)*W,(f[152].y-f[10].y)*H),r=Math.max(fw,fh*.75)*.028;
   gl.uniform2f(U(P2,'rad'),r/W,r/H);gl.bindBuffer(gl.ARRAY_BUFFER,bufPos);gl.bufferSubData(gl.ARRAY_BUFFER,0,v);gl.clear(gl.DEPTH_BUFFER_BIT);gl.drawElements(gl.TRIANGLES,MESH.tri.length,gl.UNSIGNED_SHORT,0)}
- if(n){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.useProgram(P3);gl.uniform1i(U(P3,'C'),3);gl.uniform2f(U(P3,'size'),W,H);gl.uniform1i(U(P3,'n'),n);gl.uniform4fv(U(P3,'q'),w.q);gl.uniform2fv(U(P3,'m'),w.m);gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+ if(post){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.DEPTH_TEST);gl.useProgram(P3);gl.uniform1i(U(P3,'C'),3);gl.uniform2f(U(P3,'size'),W,H);gl.uniform1i(U(P3,'n'),n);gl.uniform1i(U(P3,'look'),look);if(n){gl.uniform4fv(U(P3,'q'),w.q);gl.uniform2fv(U(P3,'m'),w.m)}gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
 }
 
 // ---- face finder: loads once, in the background ----
@@ -213,8 +244,8 @@ async function findStill(){
   const W=src.width,H=src.height,n=Math.round(Math.min(W,H)*.62),c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');
   for(let y=0;;y=Math.min(y+n*.6|0,H-n)){for(let q=0;;q=Math.min(q+n*.6|0,W-n)){x.drawImage(src,-q,-y);for(const a of lm.detect(c).faceLandmarks){const b=a.map(p=>({x:(p.x*n+q)/W,y:(p.y*n+y)/H,z:p.z*n/W}));if(!f.some(o=>Math.hypot(o[4].x-b[4].x,o[4].y-b[4].y)<.06))f.push(b)}if(q>=W-n)break}if(y>=H-n)break}}
  faces=f}
-function show(on){$('hello').hidden=on;cv.hidden=!on;$('tune').hidden=!on;const c=live?.cam;$('before').hidden=!on||!!c;$('save').hidden=!on||!!c;$('cam').hidden=!!c;$('live').hidden=!c;document.body.classList.toggle('cam',!!c);if(!c)tune(false);$('pick').textContent=on?'غيرها':'صورة أو فيديو';$('pick').classList.toggle('main',!on)}
-async function still(){small(900);upload();faces=[];draw();show(true);await need();say('دا أدور على الوجوه');await new Promise(r=>setTimeout(r,30));await findStill();draw();faces.length?say(''):say('ما لكيت وجه واضح بالصورة. جرب صورة أقرب وإضاءتها أحسن.',6000)}
+function show(on){$('hello').hidden=on;cv.hidden=!on;$('tune').hidden=!on;const c=live?.cam;$('before').hidden=!on||!!c;$('save').hidden=!on||!!c;$('cam').hidden=!!c;$('live').hidden=!c;document.body.classList.toggle('cam',!!c);if(!c)tune(false);c?$('zoom').after($('looks')):$('tune').prepend($('looks'));$('pick').textContent=on?'غيرها':'صورة أو فيديو';$('pick').classList.toggle('main',!on)}
+async function still(){small(900);upload();faces=[];draw();show(true);await need();say('دا أدور على الوجوه');await new Promise(r=>setTimeout(r,30));await findStill();draw();faces.length||body?say(''):say('ما لكيت وجه واضح بالصورة. جرب صورة أقرب وإضاءتها أحسن.',6000)}
 $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f)return;stopCam();if(f.type.startsWith('video')||/\.(mov|mp4|webm|m4v)$/i.test(f.name))return clip(f);const im=new Image,u=URL.createObjectURL(f);im.src=u;
  try{await im.decode()}catch{return say('هالصورة ما انفتحت، جرب غيرها.',5000)}
  const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));src.width=Math.round(im.naturalWidth*k);src.height=Math.round(im.naturalHeight*k);sx.drawImage(im,0,0,src.width,src.height);URL.revokeObjectURL(u);
@@ -222,16 +253,33 @@ $('file').onchange=async()=>{const f=$('file').files[0];$('file').value='';if(!f
 
 // ---- moving pictures: live camera, or a video from the phone ----
 // live = {cam,vid,stream,mirror} while one is running
-let facing='user',rec=null;
+let facing='user',rec=null,want={};
+// ---- zoom: two fingers, or the button. The back camera zooms with its own lenses where the phone allows, the rest is cut from the picture ----
+let zoom=1,nat=1,z0=1,torch=false;const track=()=>live?.stream?.getVideoTracks()[0],can=()=>{try{return track()?.getCapabilities?.()||{}}catch{return{}}};
+const ask=()=>{const c=can(),a={};if(c.torch)a.torch=torch;if(facing!=='user'&&c.zoom)a.zoom=Math.min(c.zoom.max,Math.max(c.zoom.min,z0*zoom));const{facingMode,...v}=want;return track()?.applyConstraints({...v,advanced:[a]}).then(()=>{if(a.zoom)nat=a.zoom/z0})};
+function zoomUi(){$('zoom').firstChild.textContent=(zoom<1.05?1:zoom.toFixed(1).replace('.0',''))+'×'}
+let zt;function setZoom(v){zoom=Math.min(5,Math.max(1,v));zoomUi();clearTimeout(zt);if(facing!=='user'&&can().zoom)zt=setTimeout(()=>ask()?.catch(()=>{}),180)}
+$('zoom').onclick=()=>setZoom(zoom<1.05?2:zoom<2.05?3:1);
+{const f=new Map;let d0=0,zs=1;const dist=()=>{const[a,b]=[...f.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+ cv.addEventListener('pointerdown',e=>{if(!live?.cam)return;f.set(e.pointerId,{x:e.clientX,y:e.clientY});if(f.size===2){d0=dist();zs=zoom}});
+ addEventListener('pointermove',e=>{if(!f.has(e.pointerId))return;f.set(e.pointerId,{x:e.clientX,y:e.clientY});if(f.size===2&&d0)setZoom(zs*dist()/d0)});
+ for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{f.delete(e.pointerId);d0=0});
+ document.addEventListener('gesturestart',e=>e.preventDefault())}
+// ---- flash: the phone's lamp for the back camera, a bright screen for selfies ----
+let flash=0;try{flash=+localStorage.getItem('325-flash')||0}catch{}
+const wait=t=>new Promise(r=>setTimeout(r,t)),flashUi=()=>$('light').setAttribute('aria-pressed',!!flash);flashUi();
+$('light').onclick=()=>{flash=flash?0:1;flashUi();put('325-flash',flash);say(!flash?'الفلاش مطفي':facing==='user'?'الفلاش شغال: الشاشة تضوي وجهك':can().torch?'الفلاش شغال':'هالتلفون ما يسمح بالفلاش الخلفي من هنا',2200)};
+async function lamp(on,video){if(facing==='user'){$('lamp').hidden=!on;$('lamp').classList.toggle('ring',!!video);return true}
+ if(!can().torch)return false;torch=on;try{await ask();return true}catch(e){console.warn(e);torch=false;return false}}
 function tune(on){document.body.classList.toggle('tuning',on);$('set').setAttribute('aria-expanded',on)}
 $('set').onclick=()=>tune(!document.body.classList.contains('tuning'));cv.addEventListener('click',()=>tune(false));
 function stopCam(){if(rec)rec.cancel();if(!live)return;live.stream?.getTracks().forEach(t=>t.stop());live.vid.pause();if(live.url)URL.revokeObjectURL(live.url);live=null}
 function newVid(){const v=document.createElement('video');v.playsInline=true;v.muted=true;v.setAttribute('playsinline','');return v}
 let cap=1920;
-async function start(s){live=s;cap=s.cam?1920:1280;faces=[];const v=s.vid;await v.play();if(live!==s)return;
- let cut=[0,0,0,0];
- const fit=()=>{let W=v.videoWidth,H=v.videoHeight;if(s.cam){const a=innerWidth/innerHeight;if(W/H>a)W=H*a;else H=W/a}cut=[(v.videoWidth-W)/2,(v.videoHeight-H)/2,W,H];
-  const k=Math.min(1,cap/Math.max(W,H)),w=Math.round(W*k/2)*2,q=Math.round(H*k/2)*2;if(src.width!==w||src.height!==q){src.width=w;src.height=q}};
+async function start(s){live=s;torch=false;try{z0=s.stream?.getVideoTracks()[0].getSettings().zoom||1}catch{z0=1}cap=s.cam?1920:1280;faces=[];const v=s.vid;await v.play();if(live!==s)return;
+ let cut=[0,0,0,0];zoom=nat=1;zoomUi();
+ const fit=()=>{let W=v.videoWidth,H=v.videoHeight;if(s.cam){const a=innerWidth/innerHeight;if(W/H>a)W=H*a;else H=W/a;}const z=s.cam?Math.max(1,zoom/nat):1,cw=W/z,ch=H/z;cut=[(v.videoWidth-cw)/2,(v.videoHeight-ch)/2,cw,ch];
+  const k=Math.min(1,cap/Math.max(W,H)),w=Math.round(W*k/2)*2,q=Math.round(H*k/2)*2;if(!rec)if(src.width!==w||src.height!==q){src.width=w;src.height=q}};
  fit();show(true);
  try{await need();await setMode('VIDEO')}catch{stopCam();show(false);return}
  let last=0,miss=0,busy=10,seen=0,n0=0;
@@ -242,20 +290,22 @@ async function start(s){live=s;cap=s.cam?1920:1280;faces=[];const v=s.vid;await 
   // a phone that gets warm or busy: one picture size smaller each time
   if(s.cam&&!rec&&++n0>90&&(miss>.4||busy>26)&&cap>1280){cap-=320;n0=0;miss=0;busy=10}
   if(v.readyState<2||v.seeking)return;
-  if(!rec)fit();
+  fit();
   if(s.mirror)sx.setTransform(-1,0,0,1,src.width,0);sx.drawImage(v,...cut,0,0,src.width,src.height);sx.setTransform(1,0,0,1,0,0);small(448,{v,cut,mirror:s.mirror});
   const t=Math.max(last+1,performance.now());last=t;const n=lm.detectForVideo(det,t).faceLandmarks;
   faces=n.map(f=>{const o=faces.find(q=>Math.hypot(q[4].x-f[4].x,q[4].y-f[4].y)<.08);if(!o)return f;return f.map((p,i)=>{const d=Math.hypot(p.x-o[i].x,p.y-o[i].y),a=Math.min(1,.35+d*70);return{x:o[i].x+(p.x-o[i].x)*a,y:o[i].y+(p.y-o[i].y)*a,z:o[i].z+(p.z-o[i].z)*a}})});
   upload();draw();busy=busy*.95+(performance.now()-t0)*.05};next()}
-async function openCam(){const video={facingMode:facing,width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},md=navigator.mediaDevices;let s;
+async function openCam(){const video=want={facingMode:facing,width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},md=navigator.mediaDevices;let s;
  try{s=await md.getUserMedia({video,audio:true})}catch{try{s=await md.getUserMedia({video})}catch{return say('الكاميرا المباشرة ما تشتغل هنا. صوّر فيديو أو صورة بكاميرا التلفون واختارها من «صورة أو فيديو».',8000)}}
  stopCam();const vid=newVid();vid.srcObject=s;await start({cam:true,vid,stream:s,mirror:facing==='user'})}
 $('cam').onclick=openCam;
-$('flip').onclick=()=>{if(rec)return;noCount();facing=facing==='user'?'environment':'user';stopCam();openCam()};
+$('flip').onclick=()=>{if(rec||busyShot)return;noCount();facing=facing==='user'?'environment':'user';stopCam();openCam()};
 async function clip(f){const vid=newVid(),url=URL.createObjectURL(f);vid.src=url;vid.loop=true;
  try{await start({vid,url})}catch(e){console.error(e);stopCam();show(false);say('هالفيديو ما انفتح، جرب غيره.',5000)}}
 // the photo is the very picture on the screen at that moment: same pixels, nothing is worked out again, saved without loss
-const shoot=()=>{cv.toBlob(b=>b?result(b,'png'):say('ما انحفظت، جرب مرة ثانية.',4000),'image/png');$('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go')};
+const grab=()=>{cv.toBlob(b=>b?result(b,'png'):say('ما انحفظت، جرب مرة ثانية.',4000),'image/png');$('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go')};
+let busyShot=false;const shoot=async()=>{if(busyShot)return;if(!flash)return grab();busyShot=true;const s0=live;tune(false);
+ try{if(await lamp(true))await wait(850);if(live===s0)grab()}finally{lamp(false);busyShot=false}};
 let timer=0,left=0;try{timer=+localStorage.getItem('325-timer')||0}catch{}
 const timerUi=()=>$('timer').setAttribute('aria-pressed',!!timer);timerUi();
 $('timer').onclick=()=>{timer=timer?0:3;timerUi();try{localStorage.setItem('325-timer',timer)}catch{}say(timer?'مؤقت 3 ثواني':'بدون مؤقت',1500)};
@@ -264,14 +314,14 @@ function noCount(){clearInterval(left);left=0;$('count').hidden=true}
 function after(go){if(left)return noCount();if(!timer)return go();tune(false);let n=timer;const show=()=>{const c=$('count');c.hidden=false;c.textContent=n;c.classList.remove('go');void c.offsetWidth;c.classList.add('go')};show();
  left=setInterval(()=>{if(!live?.cam)return noCount();if(--n)return show();noCount();requestAnimationFrame(()=>live?.cam&&go())},1000)}
 $('snap').onclick=()=>{if(!rec)after(shoot)};
-$('stop').onclick=()=>{noCount();stopCam();show(false);say('')};
+$('stop').onclick=()=>{noCount();$('lamp').hidden=true;stopCam();show(false);say('')};
 // recording: the filtered canvas plus sound, 60 seconds at most
 function record(audio,done){const st=cv.captureStream(30);audio?.forEach(t=>st.addTrack(t));
  const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'',m=new MediaRecorder(st,{...(type&&{mimeType:type}),videoBitsPerSecond:9e6}),a=[];let drop=false;
  m.ondataavailable=e=>e.data.size&&a.push(e.data);
  m.onstop=()=>{clearInterval(tick);clearTimeout(cap);st.getVideoTracks().forEach(t=>t.stop());rec=null;done();if(!drop&&a.length)result(new Blob(a,{type:m.mimeType||type}),/mp4/.test(m.mimeType||type)?'mp4':'webm')};
  const t0=Date.now(),me=rec={time:()=>Math.round((Date.now()-t0)/1000),stop(){if(m.state!=='inactive')m.stop()},cancel(){drop=true;me.stop()}},tick=setInterval(()=>me.tick?.(),250),cap=setTimeout(()=>me.stop(),6e4);m.start(500);return me}
-$('rec').onclick=()=>{if(rec)return rec.stop();after(()=>{const b=$('rec'),t=b.querySelector('span'),off=()=>b.classList.remove('on');b.classList.add('on');t.textContent='0:00';
+$('rec').onclick=()=>{if(rec)return rec.stop();after(()=>{const b=$('rec'),t=b.querySelector('span'),off=()=>{b.classList.remove('on');if(flash)lamp(false,true)};if(flash)lamp(true,true);b.classList.add('on');t.textContent='0:00';
  try{record(live.stream.getAudioTracks().map(t=>t.clone()),off).tick=()=>t.textContent='0:'+String(rec.time()).padStart(2,'0')}catch(e){console.error(e);off();say('التسجيل ما يشتغل بهالمتصفح.',5000)}})};
 async function saveClip(){if(rec)return;const s=live,v=s.vid;v.loop=false;v.muted=false;let tracks=[];
  try{if(!s.au){const c=new AudioContext(),d=c.createMediaStreamDestination();c.createMediaElementSource(v).connect(d);s.au={c,d}}s.au.c.resume();tracks=s.au.d.stream.getAudioTracks().map(t=>t.clone())}catch(e){console.warn(e)}
@@ -282,7 +332,7 @@ async function saveClip(){if(rec)return;const s=live,v=s.vid;v.loop=false;v.mute
 addEventListener('pagehide',stopCam);
 
 // ---- before / save ----
-const hold=v=>e=>{e.preventDefault();original=v;draw()};
+const hold=v=>e=>{if(v&&live?.cam)return;e.preventDefault();original=v;draw()};
 for(const el of[$('before'),cv]){el.addEventListener('pointerdown',e=>{hold(true)(e)});for(const n of['pointerup','pointercancel','pointerleave'])el.addEventListener(n,e=>{if(original)hold(false)(e)});el.addEventListener('contextmenu',e=>e.preventDefault())}
 $('before').onkeydown=e=>{if(e.key===' '||e.key==='Enter')hold(true)(e)};$('before').onkeyup=hold(false);
 let blob,url,ext;const pack=()=>new File([blob],'325-'+Date.now()+'.'+ext,{type:blob.type.split(';')[0]});
