@@ -120,7 +120,7 @@ let look=0,body=0;try{look=+localStorage.getItem('325-look')||0;body=+localStora
 const LOOKS=['بدون','زاهي','دافئ','بارد','أبيض وأسود','فلم'],put=(k,v)=>{try{localStorage.setItem(k,v)}catch{}};
 function looksUi(){[...$('looks').querySelectorAll('[data-l]')].forEach(b=>b.setAttribute('aria-pressed',+b.dataset.l===look));$('body').setAttribute('aria-pressed',!!body)}
 LOOKS.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.dataset.l=i;b.onclick=()=>{look=i;put('325-look',i);looksUi();if(!live)draw()};$('looks').append(b)});
-$('body').onclick=()=>{body=body?0:1;put('325-body',body);looksUi();if(!live)draw();say(body?'تنعيم كل البشرة شغال، حتى بدون وجه':'رجع التنعيم للوجه بس',1800)};
+$('body').onclick=()=>{body=body?0:1;put('325-body',body);looksUi();if(!live)draw();say(body?'كل البشرة: يخفف التصبغات والحبوب ويبقي ملمس الجلد':'رجع التنعيم للوجه بس',1800)};
 looksUi();
 let mt;function say(t,ms){clearTimeout(mt);$('msg').textContent=t||'';$('msg').hidden=!t;if(t&&ms)mt=setTimeout(()=>say(''),ms)}
 
@@ -131,7 +131,7 @@ const cv=$('cv'),gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,antialias
 const src=document.createElement('canvas'),sx=src.getContext('2d'),det=document.createElement('canvas'),dx2=det.getContext('2d',{willReadFrequently:true});
 // small copy of the frame: fast to search for faces and to read skin colour from
 function small(max,from){const k=Math.min(1,max/Math.max(src.width,src.height)),w=Math.round(src.width*k),q=Math.round(src.height*k);if(det.width!==w||det.height!==q){det.width=w;det.height=q}dx2.imageSmoothingQuality='medium';if(from){const{v,cut,mirror}=from;if(mirror)dx2.setTransform(-1,0,0,1,w,0);dx2.drawImage(v,...cut,0,0,w,q);dx2.setTransform(1,0,0,1,0,0)}else dx2.drawImage(src,0,0,w,q)}
-let faces=[],live=null,original=false,P1,P2,P3,FB,fbW=0,fbH=0,bufPos,vaoMesh,vaoQuad,T={};
+let faces=[],live=null,original=false,P1,P2,P3,P4,P5,FS,FB,fbW=0,fbH=0,bufPos,vaoMesh,vaoQuad,T={};
 const TONE=`vec3 tone(vec3 c,float k){float l=dot(c,vec3(.3,.59,.11));c+=k*.16*c*(1.-c)*1.6;c=mix(vec3(l),c,1.+k*.08);return clamp(c*mix(vec3(1),vec3(1.025,1.,.975),k),0.,1.);}
 vec3 pale(vec3 c,float a){vec3 q=1.-pow(1.-clamp(c,0.,1.),vec3(1.+.42*a));float l=dot(q,vec3(.3,.59,.11));return mix(q,mix(vec3(l),q,.84)*vec3(1.,.995,1.01),a);}
 uniform int nf;uniform vec4 chin[4];uniform vec4 tint[4];uniform vec2 size;uniform float white;
@@ -144,28 +144,41 @@ vec2 cover(vec2 s,vec3 c){vec2 m=vec2(0);float l=max(c.r+c.g+c.b,.02);for(int i=
  vec2 q=x-oval[i].xy;float v=length(vec2(dot(q,vec2(-ax.y,ax.x))/oval[i].z,dot(q,ax)/oval[i].w)),f=1.-smoothstep(.86,1.,v);
  if(f>0.){gcell=max(1.,w/260.);gtop=max(gtop,1.-smoothstep(-.86,-.74,al));}m=max(m,sk*vec2(f,r));}return m;}
 float hs(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+uniform sampler2D M,L;uniform float body;
+float Y(vec3 c){return dot(c,vec3(.3,.59,.11));}
+// Studio-style skin: three layers. L = the skin's overall colour, M = patches and spots, the rest = pores and fine lines.
+// Spots are told from shadows by their tint: pigment and redness change the colour balance, a shadow only darkens.
+vec4 pro(vec3 c,vec2 s){vec4 a=texture(M,s),b=texture(L,s);if(a.a<.12||b.a<.03)return vec4(c,0.);
+ vec3 mid=a.rgb/a.a,low=b.rgb/b.a;float ly=max(Y(low),.04),my=max(Y(mid),.03);
+ vec3 lr=log(max(mid,.02))-log(max(low,.02));float tint=(lr.r-lr.g)+.6*(lr.r-lr.b);
+ vec3 pr=log(max(c,.02))-log(max(low,.02));float dot1=smoothstep(.10,.34,(pr.r-pr.g)+.6*(pr.r-pr.b));
+ float band=my-ly,spot=smoothstep(.015,.11,tint)*step(band,.02),deep=1.-smoothstep(.60,.86,my/ly);
+ float gb=band<0.?mix(mix(.82,.14,spot),1.,deep):mix(.72,1.,smoothstep(.16,.30,band));
+ float h=Y(c)-my,ah=abs(h),gh=mix(mix(mix(.86,h<0.?.34:.5,smoothstep(.016,.05,ah)),.22,h<0.?dot1:0.),1.,smoothstep(.13,.24,ah));
+ deep*=1.-.35*spot;gb=mix(gb,1.,deep);float y=clamp(ly+band*gb+h*gh,0.,1.);
+ vec3 own=c/max(Y(c),.03),even=mix(mid/my,low/ly,.75);
+ vec3 q=y*mix(own,even,mix(.62,.93,max(spot,dot1))*(1.-.8*deep));
+ return vec4(clamp(q,0.,1.),smoothstep(.30,.75,a.a)*(1.-smoothstep(.22,.36,ah))*smoothstep(.42,.70,Y(c)/ly)*smoothstep(.40,.66,my/ly));}
 float gr(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
 vec3 grain(vec3 c,vec2 s,float a){vec2 px=s*size/gcell+seed;float z=gr(px)+gr(px*1.7+31.)-1.,yl=dot(c,vec3(.3,.59,.11));return clamp(c+z*noise*.17*(.35+2.6*yl*(1.-yl))*a,0.,1.);}`;
 function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const h=gl.createShader(t);gl.shaderSource(h,'#version 300 es\nprecision highp float;'+s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(h));gl.attachShader(p,h)}gl.linkProgram(p);return p}
 function tex(unit){const t=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return t}
 async function setupGL(){
  P1=prog(`layout(location=0)in vec2 p;out vec2 s;void main(){s=vec2(p.x,p.y);gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,.999,1);}`,
- `in vec2 s;uniform sampler2D S;uniform float light,body,skin;uniform vec2 rad;out vec4 o;${TONE}
- // "all skin": smooths every skin-coloured area (a hand, an arm), no face needed. Edges, watches and cloth stay sharp.
- float skinny(vec3 c){float l=dot(c,vec3(.299,.587,.114)),b=.5+(c.b-l)*.564,r=.5+(c.r-l)*.713;return smoothstep(.522,.55,r)*(1.-smoothstep(.67,.71,r))*smoothstep(.28,.33,b)*(1.-smoothstep(.478,.496,b))*smoothstep(.10,.22,l);}
+ `in vec2 s;uniform sampler2D S;uniform float light,skin;out vec4 o;${TONE}
  void main(){vec3 c=texture(S,s).rgb;vec2 k=cover(s,c);
- float fm=k.x*skin*.95*gtop;
+ vec3 raw=c;float fm=body>0.?0.:k.x*skin*.95*gtop;
  if(fm>.01){vec3 sum=c;float w=1.;vec2 fr=7.3*gcell/size;for(int i=1;i<=36;i++){float r=sqrt(float(i)/36.),g=float(i)*2.39996;vec3 q=texture(S,s+fr*r*vec2(cos(g),sin(g))).rgb,d=q-c;float e=exp(-dot(d,d)*70.)*exp(-r*r*.8);sum+=q*e;w+=e;}c=mix(c,sum/w,fm);}
- if(body>0.){vec3 sum=c,av=c;float w=1.,aw=1.;for(int i=1;i<=28;i++){float r=sqrt(float(i)/28.),g=float(i)*2.39996;vec3 q=texture(S,s+rad*r*vec2(cos(g),sin(g))).rgb,d=q-c;float e=exp(-dot(d,d)*60.)*exp(-r*r*.7);sum+=q*e;w+=e;av+=q;aw+=1.;}
-  float m=skinny(mix(av/aw,sum/w,.6))*body;c=mix(c,sum/w,m);c+=m*.05*c*(1.-c)*2.;}
+ if(body>0.){vec4 q=pro(raw,s);c=mix(raw,q.rgb,q.a*body);}
  o=vec4(grain(pale(tone(c,light),white*max(k.x,k.y)),s,k.x),1);}`);
  P2=prog(`layout(location=0)in vec3 p;layout(location=1)in vec2 u;out vec2 s;out vec2 t;void main(){s=p.xy;t=u;gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,clamp(p.z,-.98,.98),1);}`,
  `in vec2 s;in vec2 t;uniform sampler2D S,A,B;uniform vec2 rad;uniform float light,skin,blush,freck,lips;out vec4 o;${TONE}
  void main(){vec3 c=texture(S,s).rgb,a=texture(A,t).rgb,b=texture(B,t).rgb;
   vec3 raw=c;vec3 sum=c;float w=1.;
-  for(int i=1;i<=36;i++){float r=sqrt(float(i)/36.),g=float(i)*2.39996;vec3 q=texture(S,s+rad*r*vec2(cos(g),sin(g))).rgb;vec3 d=q-c;float k=exp(-dot(d,d)*70.)*exp(-r*r*.8);sum+=q*k;w+=k;}
+  if(body<=0.)for(int i=1;i<=36;i++){float r=sqrt(float(i)/36.),g=float(i)*2.39996;vec3 q=texture(S,s+rad*r*vec2(cos(g),sin(g))).rgb;vec3 d=q-c;float k=exp(-dot(d,d)*70.)*exp(-r*r*.8);sum+=q*k;w+=k;}
   vec2 kv=cover(s,raw);
-  c=mix(c,sum/w,max(b.r,kv.x*(1.-smoothstep(.17,.25,t.y)))*skin*.95);
+  float fk=max(b.r,kv.x*(1.-smoothstep(.17,.25,t.y)));
+  if(body>0.){vec4 q=pro(raw,s);c=mix(raw,q.rgb,q.a*max(b.r,1.-smoothstep(.17,.25,t.y))*body);}else c=mix(c,sum/w,fk*skin*.95);
   c=tone(c,light);
 float face=max(kv.x,b.r*b.r*smoothstep(.12,.42,dot(raw,vec3(.3,.59,.11))));c=pale(c,white*max(face,kv.y));
   c+=b.b*light*.16*c*(1.-c)*2.;
@@ -191,6 +204,11 @@ float face=max(kv.x,b.r*b.r*smoothstep(.12,.42,dot(raw,vec3(.3,.59,.11))));c=pal
  uniform vec4 q[32];uniform vec2 m[32];out vec4 o;
  void main(){vec2 x=s*size,d=vec2(0);for(int i=0;i<n;i++){vec2 e=x-q[i].xy;float k=1.-dot(e,e)/(q[i].z*q[i].z);if(k<=0.)continue;k*=k;d-=k*(q[i].w>.5?e*m[i].x:m[i]);}
   vec2 t=clamp((x+d)/size,0.,1.);o=vec4(grade(texture(C,vec2(t.x,1.-t.y)).rgb),1);}`);
+ const VS=`layout(location=0)in vec2 p;out vec2 s;void main(){s=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+ P4=prog(VS,`in vec2 s;uniform sampler2D S;uniform vec2 px;out vec4 o;float skinny(vec3 c){float l=dot(c,vec3(.299,.587,.114)),b=.5+(c.b-l)*.564,r=.5+(c.r-l)*.713;return smoothstep(.522,.55,r)*(1.-smoothstep(.67,.71,r))*smoothstep(.30,.355,b)*(1.-smoothstep(.478,.496,b))*smoothstep(.10,.22,l);}
+ void main(){vec3 c=vec3(0);for(int x=0;x<2;x++)for(int y=0;y<2;y++)c+=texture(S,s+(vec2(x,y)-.5)*px).rgb*.25;float m=skinny(c);o=vec4(c*m,m);}`);
+ P5=prog(VS,`in vec2 s;uniform sampler2D S;uniform vec2 d;out vec4 o;void main(){vec4 c=texture(S,s);float w=1.;for(int i=1;i<=9;i++){float x=float(i)/3.6,k=exp(-.5*x*x);c+=(texture(S,s+d*x)+texture(S,s-d*x))*k;w+=2.*k;}o=c/w;}`);
+ for(const[i,n]of[[4,'M'],[5,'L'],[6,'A']])T[n]=tex(i);FS=gl.createFramebuffer();
  T.src=tex(0);T.out=tex(3);FB=gl.createFramebuffer();T.depth=gl.createRenderbuffer();
  for(const[i,u]of[[1,A1],[2,A2]]){const im=new Image;im.src=u;await im.decode();tex(i);gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.NONE);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL,gl.BROWSER_DEFAULT_WEBGL);
@@ -200,6 +218,16 @@ float face=max(kv.x,b.r*b.r*smoothstep(.12,.42,dot(raw,vec3(.3,.59,.11))));c=pal
  b(new Float32Array(MESH.uv));gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,2,gl.FLOAT,false,0,0);b(new Uint16Array(MESH.tri),gl.ELEMENT_ARRAY_BUFFER);
 }
 function upload(){if(cv.width!==src.width||cv.height!==src.height){cv.width=src.width;cv.height=src.height}gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,T.src);if(T.w===src.width&&T.h===src.height)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGB,gl.UNSIGNED_BYTE,src);else{gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,src);T.w=src.width;T.h=src.height}}
+// skin layers for the retouch: M is about the size of a spot, L much wider
+function layers(){const W=src.width,H=src.height,k=512/Math.max(W,H),w=Math.round(W*k),h=Math.round(H*k),w2=w>>2,h2=h>>2,U=(p,n)=>gl.getUniformLocation(p,n);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,FS);gl.disable(gl.DEPTH_TEST);gl.bindVertexArray(vaoQuad);
+ const size=(n,u,a,b)=>{gl.activeTexture(gl.TEXTURE0+u);if(T[n+'k']!==a+'x'+b){T[n+'k']=a+'x'+b;gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,a,b,0,gl.RGBA,gl.UNSIGNED_BYTE,null)}};
+ const to=(n,a,b)=>{gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,T[n],0);gl.viewport(0,0,a,b);gl.drawArrays(gl.TRIANGLE_STRIP,0,4)};
+ const blur=(from,n,a,b,x,y)=>{gl.useProgram(P5);gl.uniform1i(U(P5,'S'),from);gl.uniform2f(U(P5,'d'),x,y);to(n,a,b)};
+ size('M',4,w,h);size('A',6,w,h);gl.useProgram(P4);gl.uniform1i(U(P4,'S'),0);gl.uniform2f(U(P4,'px'),.5/w,.5/h);to('M',w,h);
+ blur(4,'A',w,h,3.1/w,0);blur(6,'M',w,h,0,3.1/h);
+ size('L',5,w2,h2);size('A',6,w2,h2);blur(4,'A',w2,h2,5.2/w2,0);blur(6,'L',w2,h2,0,5.2/h2);
+ gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0)}
 function warps(){const q=[],m=[],W=src.width,H=src.height,S=n=>set[n]/100;if(!set.jaw&&!set.cheek&&!set.nose&&!set.eyes)return{q,m};
  for(const f of faces.slice(0,4)){const P=i=>[f[i].x*W,f[i].y*H],top=P(10),bot=P(152),L=Math.hypot(bot[0]-top[0],bot[1]-top[1])||1,ax=(bot[0]-top[0])/L,ay=(bot[1]-top[1])/L,a=P(234),b=P(454),fw=Math.hypot(b[0]-a[0],b[1]-a[1]);
   const inward=(i,amt,r,k)=>{const p=P(i),dx=p[0]-top[0],dy=p[1]-top[1],along=dx*ax+dy*ay,px=dx-along*ax,py=dy-along*ay,l=Math.hypot(px,py)||1,g=-amt*k*fw*Math.min(1,l/(r*fw*.5));q.push(p[0],p[1],r*fw,0);m.push(px/l*g,py/l*g)};
@@ -214,10 +242,11 @@ function skins(){const W=src.width,H=src.height;return faces.slice(0,4).map(f=>{
 function draw(){
  if(!P1||!src.width)return;const k=original?0:1,U=(p,n)=>{const m=p.u||(p.u={});return n in m?m[n]:m[n]=gl.getUniformLocation(p,n)};
  const w=k?warps():{q:[],m:[]},n=w.q.length/4,post=n||(k&&look);gl.activeTexture(gl.TEXTURE0);
+ const pr=k&&body;if(pr)layers();
  if(post){gl.bindFramebuffer(gl.FRAMEBUFFER,FB);if(fbW!==cv.width||fbH!==cv.height){fbW=cv.width;fbH=cv.height;gl.activeTexture(gl.TEXTURE3);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,fbW,fbH,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.activeTexture(gl.TEXTURE0);
   gl.bindRenderbuffer(gl.RENDERBUFFER,T.depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,fbW,fbH);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,T.out,0);gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,T.depth)}}
  gl.viewport(0,0,cv.width,cv.height);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clear(gl.DEPTH_BUFFER_BIT);
- gl.useProgram(P1);gl.uniform1i(U(P1,'S'),0);gl.uniform1f(U(P1,'light'),k*set.light/100);gl.uniform1f(U(P1,'body'),k*body*.9);gl.uniform1f(U(P1,'skin'),k*set.skin/100);{const q=Math.hypot(cv.width,cv.height)*.0062;gl.uniform2f(U(P1,'rad'),q/cv.width,q/cv.height)}const sk=k?skins():[],seed=live?Math.random()*400|0:0,common=p=>{gl.uniform1f(U(p,'seed'),seed);gl.uniform1f(U(p,'noise'),k*set.noise/100);if(sk.length){gl.uniform4fv(U(p,'oval'),sk.flatMap(q=>q.oval));gl.uniform3fv(U(p,'brow'),sk.flatMap(q=>q.brow))}gl.uniform1i(U(p,'nf'),sk.length);if(sk.length){gl.uniform4fv(U(p,'chin'),sk.flatMap(q=>q.chin));gl.uniform4fv(U(p,'tint'),sk.flatMap(q=>q.tint))}gl.uniform2f(U(p,'size'),src.width,src.height);gl.uniform1f(U(p,'white'),k*set.white/100)};common(P1);gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+ gl.useProgram(P1);gl.uniform1i(U(P1,'S'),0);gl.uniform1f(U(P1,'light'),k*set.light/100);gl.uniform1f(U(P1,'skin'),k*set.skin/100);const sk=k?skins():[],seed=live?Math.random()*400|0:0,common=p=>{gl.uniform1i(U(p,'M'),4);gl.uniform1i(U(p,'L'),5);gl.uniform1f(U(p,'body'),pr?.6+.4*set.skin/100:0);gl.uniform1f(U(p,'seed'),seed);gl.uniform1f(U(p,'noise'),k*set.noise/100);if(sk.length){gl.uniform4fv(U(p,'oval'),sk.flatMap(q=>q.oval));gl.uniform3fv(U(p,'brow'),sk.flatMap(q=>q.brow))}gl.uniform1i(U(p,'nf'),sk.length);if(sk.length){gl.uniform4fv(U(p,'chin'),sk.flatMap(q=>q.chin));gl.uniform4fv(U(p,'tint'),sk.flatMap(q=>q.tint))}gl.uniform2f(U(p,'size'),src.width,src.height);gl.uniform1f(U(p,'white'),k*set.white/100)};common(P1);gl.bindVertexArray(vaoQuad);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
  if(!k)return;
  gl.useProgram(P2);['S','A','B'].forEach((n,i)=>gl.uniform1i(U(P2,n),i));for(const n in set)gl.uniform1f(U(P2,n),set[n]/100);common(P2);
  gl.bindVertexArray(vaoMesh);const W=src.width,H=src.height;
@@ -288,7 +317,7 @@ async function start(s){live=s;torch=false;try{z0=s.stream?.getVideoTracks()[0].
  let last=0,miss=0,busy=10,seen=0,n0=0;
  // work once per new camera picture (30 a second), not on every screen refresh, and rest while a photo is being looked at
  const next=()=>v.requestVideoFrameCallback?v.requestVideoFrameCallback(loop):requestAnimationFrame(t=>loop(t)),loop=(now,meta)=>{if(live!==s)return;next();
-  if(!$('sheet').hidden){seen=0;return}
+  if(!$('sheet').hidden||s.hold){seen=0;return}
   const t0=performance.now();if(meta){if(seen)miss=miss*.96+(meta.presentedFrames-seen>1)*.04;seen=meta.presentedFrames}
   // a phone that gets warm or busy: one picture size smaller each time
   if(s.cam&&!rec&&++n0>90&&(miss>.4||busy>26)&&cap>1280){cap-=320;n0=0;miss=0;busy=10}
@@ -307,8 +336,18 @@ async function clip(f){const vid=newVid(),url=URL.createObjectURL(f);vid.src=url
  try{await start({vid,url})}catch(e){console.error(e);stopCam();show(false);say('هالفيديو ما انفتح، جرب غيره.',5000)}}
 // the photo is the very picture on the screen at that moment: same pixels, nothing is worked out again, saved without loss
 const grab=()=>{cv.toBlob(b=>b?result(b,'png'):say('ما انحفظت، جرب مرة ثانية.',4000),'image/png');$('flash').classList.remove('go');void $('flash').offsetWidth;$('flash').classList.add('go')};
-let busyShot=false;const shoot=async()=>{if(busyShot)return;if(!flash)return grab();busyShot=true;const s0=live;tune(false);
- try{if(await lamp(true))await wait(850);if(live===s0)grab()}finally{lamp(false);busyShot=false}};
+let busyShot=false,note='';
+// Back camera: the phone takes one real photo with its strong flash, then the same filter is put on it.
+async function strong(){const t=track();if(typeof ImageCapture==='undefined'||!t)return false;
+ let shot;try{shot=await Promise.race([new ImageCapture(t).takePhoto({fillLightMode:'flash'}),wait(6000).then(()=>{throw Error('slow')})])}catch(e){console.warn('flash photo',e);return false}
+ const s0=live;if(!s0?.cam)return true;s0.hold=true;const u=URL.createObjectURL(shot);
+ try{const im=new Image;im.src=u;await im.decode();let W=im.naturalWidth,H=im.naturalHeight;const a=innerWidth/innerHeight,z=Math.max(1,zoom/nat);if(W/H>a)W=H*a;else H=W/a;W/=z;H/=z;
+  const k=Math.min(1,3000/Math.max(W,H));src.width=Math.round(W*k/2)*2;src.height=Math.round(H*k/2)*2;sx.drawImage(im,(im.naturalWidth-W)/2,(im.naturalHeight-H)/2,W,H,0,0,src.width,src.height);
+  small(900);upload();faces=[];await findStill();draw();await new Promise(r=>cv.toBlob(b=>{b&&result(b,'jpg');r()},'image/jpeg',.95))}
+ finally{URL.revokeObjectURL(u);faces=[];await setMode('VIDEO');s0.hold=false;s0.vid.play().catch(()=>{})}
+ return true}
+const shoot=async()=>{if(busyShot)return;if(!flash)return grab();busyShot=true;const s0=live;tune(false);
+ try{if(facing!=='user'&&await strong())return;if(await lamp(true))await wait(850);if(facing!=='user')note='الفلاش القوي ما اشتغل هالمرة، انستعمل الضوء العادي.';if(live===s0)grab()}finally{lamp(false);busyShot=false}};
 let timer=0,left=0;try{timer=+localStorage.getItem('325-timer')||0}catch{}
 const timerUi=()=>$('timer').setAttribute('aria-pressed',!!timer);timerUi();
 $('timer').onclick=()=>{timer=timer?0:3;timerUi();try{localStorage.setItem('325-timer',timer)}catch{}say(timer?'مؤقت 3 ثواني':'بدون مؤقت',1500)};
@@ -339,7 +378,7 @@ const hold=v=>e=>{if(v&&live?.cam)return;e.preventDefault();original=v;draw()};
 for(const el of[$('before'),cv]){el.addEventListener('pointerdown',e=>{hold(true)(e)});for(const n of['pointerup','pointercancel','pointerleave'])el.addEventListener(n,e=>{if(original)hold(false)(e)});el.addEventListener('contextmenu',e=>e.preventDefault())}
 $('before').onkeydown=e=>{if(e.key===' '||e.key==='Enter')hold(true)(e)};$('before').onkeyup=hold(false);
 let blob,url,ext;const pack=()=>new File([blob],'325-'+Date.now()+'.'+ext,{type:blob.type.split(';')[0]});
-function result(b,e){blob=b;ext=e;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);const v=e!=='jpg'&&e!=='png';$('out').hidden=v;$('outv').hidden=!v;(v?$('outv'):$('out')).src=url;$('how').textContent=v?'فيديوك جاهز. اضغط «احفظ أو شارك».':'اضغط «احفظ أو شارك»، وبعدها «حفظ الصورة».';$('dl').hidden=false;$('yum').hidden=v;$('sheet').hidden=false}
+function result(b,e){blob=b;ext=e;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(b);const v=e!=='jpg'&&e!=='png';$('out').hidden=v;$('outv').hidden=!v;(v?$('outv'):$('out')).src=url;$('how').textContent=v?'فيديوك جاهز. اضغط «احفظ أو شارك».':note||'اضغط «احفظ أو شارك»، وبعدها «حفظ الصورة».';note='';$('dl').hidden=false;$('yum').hidden=v;$('sheet').hidden=false}
 $('save').onclick=()=>{if(live)return saveClip();draw();cv.toBlob(b=>b?result(b,'jpg'):say('ما انحفظت، جرب مرة ثانية.',4000),'image/jpeg',.94)};
 $('dl').onclick=async()=>{const f=pack();if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]})}catch(e){if(e?.name!=='AbortError')$('how').textContent='ما انفتحت المشاركة. اضغط ضغطة مطوّلة على الصورة واحفظها.'}return}
  const a=document.createElement('a');a.href=url;a.download=f.name;a.click()};
