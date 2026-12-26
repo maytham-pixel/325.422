@@ -294,7 +294,8 @@ $('close').onclick=()=>{$('sheet').hidden=true;$('outv').pause();$('outv').remov
 ui();
 // ---- as an app: opens on the camera, works without internet after the first time ----
 const app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// keep the files for offline use only after the filter is ready, so the first opening does one job at a time
+if('serviceWorker'in navigator)ready.catch(()=>{}).then(()=>setTimeout(()=>navigator.serviceWorker.register('sw.js').catch(()=>{}),4000));
 if(app)openCam();else if(/iPhone|iPad/.test(navigator.userAgent))say('حتى يصير تطبيق: مشاركة، ثم «إضافة إلى الشاشة الرئيسية»',12000);
 // the camera rests while the app is in the background and comes back with it
 let away=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){if(live?.cam){if(rec)rec.stop();away=true;noCount();live.stream.getTracks().forEach(t=>t.stop())}}else if(away){away=false;if(live?.cam)openCam()}});
