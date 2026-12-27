@@ -314,7 +314,7 @@ async function start(s){live=s;torch=false;try{z0=s.stream?.getVideoTracks()[0].
   const k=Math.min(1,cap/Math.max(W,H)),w=Math.round(W*k/2)*2,q=Math.round(H*k/2)*2;if(!rec)if(src.width!==w||src.height!==q){src.width=w;src.height=q}};
  fit();show(true);
  try{await need();await setMode('VIDEO')}catch{stopCam();show(false);return}
- let last=0,miss=0,busy=10,seen=0,n0=0;
+ let last=0,odd=false,miss=0,busy=10,seen=0,n0=0;
  // work once per new camera picture (30 a second), not on every screen refresh, and rest while a photo is being looked at
  const next=()=>v.requestVideoFrameCallback?v.requestVideoFrameCallback(loop):requestAnimationFrame(t=>loop(t)),loop=(now,meta)=>{if(live!==s)return;next();
   if(!$('sheet').hidden||s.hold){seen=0;return}
@@ -324,9 +324,8 @@ async function start(s){live=s;torch=false;try{z0=s.stream?.getVideoTracks()[0].
   if(v.readyState<2||v.seeking)return;
   fit();
   if(s.mirror)sx.setTransform(-1,0,0,1,src.width,0);sx.drawImage(v,...cut,0,0,src.width,src.height);sx.setTransform(1,0,0,1,0,0);small(448,{v,cut,mirror:s.mirror});
-  const t=Math.max(last+1,performance.now());last=t;const n=lm.detectForVideo(det,t).faceLandmarks;
-  faces=n.map(f=>{const o=faces.find(q=>Math.hypot(q[4].x-f[4].x,q[4].y-f[4].y)<.08);if(!o)return f;return f.map((p,i)=>{const d=Math.hypot(p.x-o[i].x,p.y-o[i].y),a=Math.min(1,.35+d*70);return{x:o[i].x+(p.x-o[i].x)*a,y:o[i].y+(p.y-o[i].y)*a,z:o[i].z+(p.z-o[i].z)*a}})});
-  upload();draw();busy=busy*.95+(performance.now()-t0)*.05};next()}
+  const t=Math.max(last+1,performance.now());last=t;odd=!odd;if(!(rec&&busy>22&&odd&&faces.length))faces=lm.detectForVideo(det,t).faceLandmarks.map(f=>{const o=faces.find(q=>Math.hypot(q[4].x-f[4].x,q[4].y-f[4].y)<.08);if(!o)return f;return f.map((p,i)=>{const d=Math.hypot(p.x-o[i].x,p.y-o[i].y),a=Math.min(1,.35+d*70);return{x:o[i].x+(p.x-o[i].x)*a,y:o[i].y+(p.y-o[i].y)*a,z:o[i].z+(p.z-o[i].z)*a}})});
+  upload();draw();rec?.frame?.();busy=busy*.95+(performance.now()-t0)*.05};next()}
 async function openCam(){const video=want={facingMode:facing,width:{ideal:1920},height:{ideal:1080},frameRate:{ideal:30,max:30}},md=navigator.mediaDevices;let s;
  try{s=await md.getUserMedia({video,audio:true})}catch{try{s=await md.getUserMedia({video})}catch{return say('الكاميرا المباشرة ما تشتغل هنا. صوّر فيديو أو صورة بكاميرا التلفون واختارها من «صورة أو فيديو».',8000)}}
  stopCam();const vid=newVid();vid.srcObject=s;await start({cam:true,vid,stream:s,mirror:facing==='user'})}
@@ -357,19 +356,56 @@ function after(go){if(left)return noCount();if(!timer)return go();tune(false);le
  left=setInterval(()=>{if(!live?.cam)return noCount();if(--n)return show();noCount();requestAnimationFrame(()=>live?.cam&&go())},1000)}
 $('snap').onclick=()=>{if(!rec)after(shoot)};
 $('stop').onclick=()=>{noCount();$('lamp').hidden=true;stopCam();show(false);say('')};
-// recording: the filtered canvas plus sound, 60 seconds at most
-function record(audio,done){const st=cv.captureStream(30);audio?.forEach(t=>st.addTrack(t));
- const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'',m=new MediaRecorder(st,{...(type&&{mimeType:type}),videoBitsPerSecond:9e6}),a=[];let drop=false;
- m.ondataavailable=e=>e.data.size&&a.push(e.data);
- m.onstop=()=>{clearInterval(tick);clearTimeout(cap);st.getVideoTracks().forEach(t=>t.stop());rec=null;done();if(!drop&&a.length)result(new Blob(a,{type:m.mimeType||type}),/mp4/.test(m.mimeType||type)?'mp4':'webm')};
- const t0=Date.now(),me=rec={time:()=>Math.round((Date.now()-t0)/1000),stop(){if(m.state!=='inactive')m.stop()},cancel(){drop=true;me.stop()}},tick=setInterval(()=>me.tick?.(),250),cap=setTimeout(()=>me.stop(),6e4);m.start(500);return me}
-$('rec').onclick=()=>{if(rec)return rec.stop();after(()=>{const b=$('rec'),t=b.querySelector('span'),off=()=>{b.classList.remove('on');if(flash)lamp(false,true)};if(flash)lamp(true,true);b.classList.add('on');t.textContent='0:00';
- try{record(live.stream.getAudioTracks().map(t=>t.clone()),off).tick=()=>t.textContent='0:'+String(rec.time()).padStart(2,'0')}catch(e){console.error(e);off();say('التسجيل ما يشتغل بهالمتصفح.',5000)}})};
+// ---- recording: our own recorder. Each filtered picture goes straight to the phone's video chip and into an mp4 file.
+// If the chip falls behind, a picture is skipped, so nothing piles up. Finished parts leave the memory at once. ----
+const LIMIT=180,clock=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+let AC,kit;const sound=()=>{AC||(AC=new AudioContext({sampleRate:48000}));if(AC.state!=='running')AC.resume().catch(()=>{});return AC};
+const TAP=`registerProcessor('tap',class extends AudioWorkletProcessor{constructor(){super();this.b=new Float32Array(2048);this.n=0;this.on=true;this.port.onmessage=()=>this.on=false}process(i){const c=i[0]?.[0];for(let k=0;k<128;k++){this.b[this.n++]=c?c[k]:0;if(this.n===2048){this.port.postMessage(this.b);this.b=new Float32Array(2048);this.n=0}}return this.on}})`;
+async function pick(cls,list){if(typeof cls==='undefined')return null;for(const c of list){try{if((await cls.isConfigSupported(c)).supported)return c}catch{}}return null}
+async function getKit(){return kit||(kit=await import('./mp4-muxer.js'))}
+const limit=(p,ms)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(Error('slow')),ms))]);
+// the file, kept in parts: the first part stays open because its header is completed at the end
+function parts(){const out=[];let head=null,buf=[],size=0,end=0;const flush=()=>{if(!size)return;const b=new Uint8Array(size);let o=0;for(const x of buf){b.set(x,o);o+=x.length}buf=[];size=0;head?out.push(new Blob([b])):head=b};
+ return{put(d,at){if(at<end){if(!head)flush();head.set(d,at);return}buf.push(d.slice());size+=d.length;end=at+d.length;if(size>(head?2e6:65536))flush()},blob(type){flush();return new Blob([head,...out],{type})}}}
+async function record(tracks,done){const W=cv.width,H=cv.height;let own=null;
+ try{const{Muxer,StreamTarget}=await getKit(),base={width:W,height:H,bitrate:9e6,framerate:30,latencyMode:'realtime'};
+  const vc=await pick(globalThis.VideoEncoder,[...['avc1.640028','avc1.4d0028','avc1.42e028'].map(codec=>({...base,codec,avc:{format:'avc'}})),{...base,codec:'vp09.00.40.08'}]);
+  const ac=tracks?.length?await pick(globalThis.AudioEncoder,[{codec:'mp4a.40.2',sampleRate:48000,numberOfChannels:1,bitrate:128000},{codec:'opus',sampleRate:48000,numberOfChannels:1,bitrate:96000}]):null;
+  if(vc&&(ac||!tracks?.length))own={Muxer,StreamTarget,vc,ac}}catch(e){console.warn('own recorder',e)}
+ return own?recordOwn(own,tracks,done,W,H):recordOld(tracks,done)}
+async function recordOwn({Muxer,StreamTarget,vc,ac},tracks,done,W,H){const file=parts();let ended=false,drop=false,seen=0,fail=null;
+ const mux=new Muxer({target:new StreamTarget({onData:(d,at)=>file.put(d,at)}),fastStart:false,firstTimestampBehavior:'cross-track-offset',video:{codec:vc.codec.startsWith('avc')?'avc':'vp9',width:W,height:H,frameRate:30},...(ac&&{audio:{codec:ac.codec==='opus'?'opus':'aac',numberOfChannels:1,sampleRate:48000}})});
+ const bad=e=>{console.error(e);fail=e;try{me.stop()}catch{}},ve=new VideoEncoder({output:(c,m)=>{const d=new Uint8Array(c.byteLength);c.copyTo(d);mux.addVideoChunkRaw(d,c.type,c.timestamp,c.duration??33333,m);seen++},error:bad});ve.configure(vc);
+ let ae=null,node=null,srcN=null,at=-1;
+ if(ac){const c=sound();if(!c.tap){await c.audioWorklet.addModule(URL.createObjectURL(new Blob([TAP],{type:'text/javascript'})));c.tap=true}
+  ae=new AudioEncoder({output:(k,m)=>{const d=new Uint8Array(k.byteLength);k.copyTo(d);mux.addAudioChunkRaw(d,k.type,k.timestamp,k.duration??21333,m)},error:e=>{console.warn('sound',e);ae=null}});ae.configure(ac);
+  srcN=c.createMediaStreamSource(new MediaStream(tracks));node=new AudioWorkletNode(c,'tap',{numberOfOutputs:1});srcN.connect(node);const g=c.createGain();g.gain.value=0;node.connect(g).connect(c.destination);
+  node.port.onmessage=({data})=>{if(ended||!ae||ae.encodeQueueSize>60)return;const now=(performance.now()-t0)*1e3-data.length/.048;
+   if(at<0||Math.abs(now-at)>2.5e5)at=Math.max(at,now,0);const d=new AudioData({format:'f32-planar',sampleRate:48000,numberOfFrames:data.length,numberOfChannels:1,timestamp:Math.round(at),data});at+=data.length/.048;ae.encode(d);d.close()}}
+ let key=-1e9,lastT=-1;const t0=performance.now(),me=rec={time:()=>(performance.now()-t0)/1e3,
+  frame(){if(ended||ve.state!=='configured'||ve.encodeQueueSize>2||cv.width!==W||cv.height!==H)return;const t=Math.round((performance.now()-t0)*1e3);if(t<=lastT)return;lastT=t;const f=new VideoFrame(cv,{timestamp:t,duration:33333}),k=t-key>2e6;if(k)key=t;try{ve.encode(f,{keyFrame:k})}finally{f.close()}},
+  cancel(){drop=true;me.stop()},
+  // stopping always works: the button is free at once, and a stuck encoder gets a few seconds, then what we have is saved
+  async stop(){if(ended)return;ended=true;clearInterval(tick);rec=null;done();if(!drop)say('دا أجهز الفيديو');
+   try{node?.port.postMessage(0);srcN?.disconnect();node?.disconnect()}catch{}tracks?.forEach(t=>t.stop());
+   try{if(ve.state==='configured')await limit(ve.flush(),5000)}catch(e){console.warn(e)}try{if(ae?.state==='configured')await limit(ae.flush(),2500)}catch(e){console.warn(e)}
+   for(const e of[ve,ae])try{if(e&&e.state!=='closed')e.close()}catch{}
+   say('');if(drop)return;if(!seen)return say('ما انحفظ الفيديو، جرب مرة ثانية.',5000);
+   try{mux.finalize();result(file.blob('video/mp4'),'mp4')}catch(e){console.error(e);say('ما انحفظ الفيديو، جرب مرة ثانية.',5000)}}};
+ const tick=setInterval(()=>{if(me.time()>=LIMIT)me.stop();else me.tick?.()},250);if(fail)me.stop();return me}
+// older iPhones: the browser's recorder, one minute at most, and it is let go if it does not answer
+function recordOld(audio,done){const st=cv.captureStream(30);audio?.forEach(t=>st.addTrack(t));
+ const type=['video/mp4;codecs=avc1.42E01F,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t))||'',m=new MediaRecorder(st,{...(type&&{mimeType:type}),videoBitsPerSecond:8e6}),a=[];let drop=false,over=false,ended=false;
+ const finish=()=>{if(over)return;over=true;st.getTracks().forEach(t=>t.stop());say('');if(!drop)a.length?result(new Blob(a,{type:m.mimeType||type}),/mp4/.test(m.mimeType||type)?'mp4':'webm'):say('ما انحفظ الفيديو، جرب مرة ثانية.',5000)};
+ m.ondataavailable=e=>e.data.size&&a.push(e.data);m.onstop=finish;m.onerror=()=>me.stop();
+ const t0=performance.now(),me=rec={time:()=>(performance.now()-t0)/1e3,stop(){if(ended)return;ended=true;clearInterval(tick);rec=null;done();try{if(m.state!=='inactive')m.stop()}catch(e){console.warn(e)}setTimeout(finish,4000)},cancel(){drop=true;me.stop()}},tick=setInterval(()=>{if(me.time()>=60)me.stop();else me.tick?.()},250);m.start(1000);return me}
+let arming=false;$('rec').onclick=()=>{if(rec)return rec.stop();if(arming)return;if(live?.stream?.getAudioTracks().length)sound();after(async()=>{const b=$('rec'),t=b.querySelector('span'),off=()=>{b.classList.remove('on');if(flash)lamp(false,true)};arming=true;if(flash)lamp(true,true);b.classList.add('on');t.textContent='0:00';
+ try{(await record(live.stream.getAudioTracks().map(t=>t.clone()),off)).tick=()=>t.textContent=clock(rec?.time()||0)}catch(e){console.error(e);rec=null;off();say('التسجيل ما يشتغل بهالمتصفح.',5000)}finally{arming=false}})};
 async function saveClip(){if(rec)return;const s=live,v=s.vid;v.loop=false;v.muted=false;let tracks=[];
- try{if(!s.au){const c=new AudioContext(),d=c.createMediaStreamDestination();c.createMediaElementSource(v).connect(d);s.au={c,d}}s.au.c.resume();tracks=s.au.d.stream.getAudioTracks().map(t=>t.clone())}catch(e){console.warn(e)}
+ try{if(!s.au){const c=sound(),d=c.createMediaStreamDestination();c.createMediaElementSource(v).connect(d);s.au={c,d}}s.au.c.resume();tracks=s.au.d.stream.getAudioTracks().map(t=>t.clone())}catch(e){console.warn(e)}
  v.pause();if(v.currentTime){v.currentTime=0;await new Promise(r=>{v.onseeked=r;setTimeout(r,1500)});v.onseeked=null}
- try{const me=record(tracks,()=>{say('');v.onended=null;if(live===s){v.muted=true;v.loop=true;v.play().catch(()=>{})}});
-  me.tick=()=>say(`دا أحفظ الفيديو ${Math.min(99,Math.round(v.currentTime/Math.min(60,v.duration||60)*100))}%، خلي الصفحة مفتوحة`);v.onended=()=>setTimeout(me.stop,200);await v.play()}
+ try{const me=await record(tracks,()=>{say('');v.onended=null;if(live===s){v.muted=true;v.loop=true;v.play().catch(()=>{})}});
+  me.tick=()=>say(`دا أحفظ الفيديو ${Math.min(99,Math.round(v.currentTime/Math.min(LIMIT,v.duration||LIMIT)*100))}%، خلي الصفحة مفتوحة`);v.onended=()=>setTimeout(()=>me.stop(),200);await v.play()}
  catch(e){console.error(e);rec?.cancel();say('ما كدرت أحفظ الفيديو بهالمتصفح.',5000)}}
 addEventListener('pagehide',stopCam);
 
@@ -387,7 +423,7 @@ ui();
 // ---- as an app: opens on the camera, works without internet after the first time ----
 const app=navigator.standalone||matchMedia('(display-mode: standalone)').matches;
 // keep the files for offline use only after the filter is ready, so the first opening does one job at a time
-if('serviceWorker'in navigator)ready.catch(()=>{}).then(()=>setTimeout(()=>navigator.serviceWorker.register('sw.js').catch(()=>{}),4000));
+if('serviceWorker'in navigator)ready.catch(()=>{}).then(()=>{getKit().catch(()=>{});setTimeout(()=>navigator.serviceWorker.register('sw.js').catch(()=>{}),4000)});
 if(app)openCam();else if(/iPhone|iPad/.test(navigator.userAgent))say('حتى يصير تطبيق: مشاركة، ثم «إضافة إلى الشاشة الرئيسية»',12000);
 // the camera rests while the app is in the background and comes back with it
 let away=false;document.addEventListener('visibilitychange',()=>{if(document.hidden){if(live?.cam){if(rec)rec.stop();away=true;noCount();live.stream.getTracks().forEach(t=>t.stop())}}else if(away){away=false;if(live?.cam)openCam()}});
